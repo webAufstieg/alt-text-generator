@@ -18,7 +18,6 @@ final readonly class ImageScannerService
 {
     private const DEFAULT_IMAGE_EXTENSIONS = 'jpg,jpeg,png,webp,gif,avif';
     private const MINIMUM_DIMENSION = 30;
-    public const MAX_RESOLUTION_FILES = 5000;
 
     public const MODE_MISSING = 'missing';
     public const MODE_ALL = 'all';
@@ -41,87 +40,31 @@ final readonly class ImageScannerService
      */
     public function findImageUidsInFolders(array $combinedFolderIdentifiers, ?BackendUserAuthentication $backendUser = null): array
     {
-        return $this->resolveImageUidsInFolders($combinedFolderIdentifiers, $backendUser)['fileUids'];
-    }
-
-    /**
-     * Bounds traversal itself, including non-images, duplicates and empty folders.
-     * @param list<string> $combinedFolderIdentifiers
-     * @param list<int> $initialFileUids
-     * @return array{fileUids:list<int>, truncated:bool}
-     */
-    public function resolveImageUidsInFolders(array $combinedFolderIdentifiers, ?BackendUserAuthentication $backendUser = null, array $initialFileUids = []): array
-    {
-        $uids = [];
-        $examined = 0;
-        foreach ($initialFileUids as $uid) {
-            if ($examined >= self::MAX_RESOLUTION_FILES) {
-                return ['fileUids' => array_keys($uids), 'truncated' => true];
-            }
-            ++$examined;
-            $uid = (int)$uid;
-            if ($uid > 0 && ($backendUser === null || $this->fileAccessService->canGenerateForFileUid($backendUser, $uid))) {
-                $uids[$uid] = true;
-            }
-        }
-        $queue = new \SplQueue();
-        foreach (array_unique($combinedFolderIdentifiers) as $identifier) {
-            if ($queue->count() >= self::MAX_RESOLUTION_FILES) {
-                return ['fileUids' => array_keys($uids), 'truncated' => true];
-            }
+        $fileUids = [];
+        foreach ($combinedFolderIdentifiers as $combinedIdentifier) {
             try {
-                $queue->enqueue($this->resourceFactory->getFolderObjectFromCombinedIdentifier($identifier));
+                $folder = $this->resourceFactory->getFolderObjectFromCombinedIdentifier($combinedIdentifier);
             } catch (\Throwable) {
                 continue;
             }
-        }
-        $visited = [];
-        while (!$queue->isEmpty()) {
-            if ($examined >= self::MAX_RESOLUTION_FILES || count($visited) >= self::MAX_RESOLUTION_FILES) {
-                return ['fileUids' => array_keys($uids), 'truncated' => true];
-            }
-            $folder = $queue->dequeue();
-            $key = $folder->getCombinedIdentifier();
-            if (isset($visited[$key])) {
+            if (!$folder instanceof Folder) {
                 continue;
             }
-            $visited[$key] = true;
             if ($backendUser !== null && !$this->fileAccessService->canReadFolder($backendUser, $folder)) {
                 continue;
             }
-            $offset = 0;
-            do {
-                $pageSize = min(250, self::MAX_RESOLUTION_FILES - $examined);
-                $files = $folder->getFiles($offset, $pageSize, Folder::FILTER_MODE_USE_OWN_AND_STORAGE_FILTERS, false);
-                foreach ($files as $file) {
-                    ++$examined;
-                    if ($this->generateRequestFactory->isGenerableImage($file)
-                        && ($backendUser === null || $this->fileAccessService->canGenerateForFile($backendUser, $file))
-                    ) {
-                        $uids[$file->getUid()] = true;
-                    }
-                    if ($examined >= self::MAX_RESOLUTION_FILES) {
-                        return ['fileUids' => array_keys($uids), 'truncated' => true];
-                    }
-                }
-                $offset += $pageSize;
-            } while (count($files) === $pageSize);
 
-            $offset = 0;
-            do {
-                $folders = $folder->getSubfolders($offset, 250, Folder::FILTER_MODE_USE_OWN_AND_STORAGE_FILTERS, false);
-                foreach ($folders as $child) {
-                    if (count($visited) + $queue->count() >= self::MAX_RESOLUTION_FILES) {
-                        return ['fileUids' => array_keys($uids), 'truncated' => true];
-                    }
-                    if (!isset($visited[$child->getCombinedIdentifier()])) {
-                        $queue->enqueue($child);
-                    }
+            foreach ($folder->getFiles(0, 0, Folder::FILTER_MODE_USE_OWN_AND_STORAGE_FILTERS, true) as $file) {
+                if (
+                    $this->generateRequestFactory->isGenerableImage($file)
+                    && ($backendUser === null || $this->fileAccessService->canGenerateForFile($backendUser, $file))
+                ) {
+                    $fileUids[] = $file->getUid();
                 }
-                $offset += 250;
-            } while (count($folders) === 250);
+            }
         }
-        return ['fileUids' => array_keys($uids), 'truncated' => false];
+
+        return array_values(array_unique($fileUids));
     }
 
     public function scan(string $allowedImageExtensions = self::DEFAULT_IMAGE_EXTENSIONS, int $limit = 10, int $shortAltTextLength = 40): ImageScanResult
@@ -354,7 +297,6 @@ final readonly class ImageScannerService
             $queryBuilder->andWhere($this->buildShortAltTextConstraint($queryBuilder, $shortAltTextLength));
         }
 
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'sf.uid');
         return $queryBuilder;
     }
 

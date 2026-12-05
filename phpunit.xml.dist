@@ -10,9 +10,6 @@
         <testsuite name="Unit">
             <directory suffix="Test.php">Tests/Unit</directory>
         </testsuite>
-        <testsuite name="SecurityIntegration">
-            <directory suffix="Test.php">Tests/Integration/Security</directory>
-        </testsuite>
     </testsuites>
     <source>
         <include>

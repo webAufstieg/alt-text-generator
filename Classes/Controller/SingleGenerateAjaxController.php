@@ -110,10 +110,6 @@ final readonly class SingleGenerateAjaxController
         $historyLanguage = $languageSelection?->source->historyLanguage() ?? $language;
 
         try {
-            $this->metadataWriterService->assertCanWrite($fileUid, (int)($metadata['sys_language_uid'] ?? 0), array_keys(array_filter([
-                'alternative' => true, 'title' => $this->isEnabled($configuration['generateTitle'] ?? true),
-                'description' => $this->isEnabled($configuration['generateDescription'] ?? true),
-            ])));
             $result = $this->autoAltApiService->generateAltText(
                 $this->generateRequestFactory->buildFromFile($file, $configuration, $websiteDomain, languageOverride: $requestLanguage)
             );

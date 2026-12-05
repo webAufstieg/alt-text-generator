@@ -48,9 +48,6 @@ final readonly class AltTextTranslationService
             }
 
             try {
-                $this->metadataWriterService->assertCanWrite($file->getUid(), $target->languageId, array_keys(array_filter([
-                    'alternative' => $defaultAltText, 'title' => $defaultTitle, 'description' => $defaultDescription,
-                ], static fn(string $value): bool => $value !== '')));
                 // Matches Magento's business rule: locale variants with the
                 // same ISO language already have valid source text, so avoid a
                 // redundant translation API request while still localizing it.

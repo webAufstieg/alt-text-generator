@@ -1,24 +1,5 @@
 # Changelog
 
-## 1.0.10 — 2026-12-05
-
-- Restricted upload automation to authenticated backend requests with generation
-  and per-file metadata permissions; frontend uploads and imports without backend
-  request context no longer trigger paid generation or automatic renaming.
-- Checked file read and rename permissions before AI filename requests and again
-  when renaming, including rejection of missing backend users.
-- Applied file access restrictions to generation/rename history, language filters,
-  dashboard statistics, totals, and pagination; inaccessible or missing files are
-  hidden from restricted editors.
-- Enforced file, table, excluded-field and language permissions for metadata
-  writes and before generation/translation requests. Metadata generation and
-  writing require the live workspace; workspace/version records are rejected.
-- Bounded folder discovery itself to 5,000 examined files across a selection,
-  with paged non-recursive traversal, duplicate/cycle detection, and a folder
-  traversal budget. Reaching a budget conservatively marks selection truncated.
-- Verified `media_management` exists in both TYPO3 13.4 and 14.3 and retained the
-  AJAX module-access inheritance. Added unit and database-backed security tests.
-
 ## 1.0.9 — 2026-10-30
 
 - Added a complete German backend catalogue while preserving English labels and

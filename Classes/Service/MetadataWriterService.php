@@ -15,7 +15,6 @@ final readonly class MetadataWriterService
     public function __construct(
         private ConnectionPool $connectionPool,
         private MetaDataRepository $metaDataRepository,
-        private MetadataPermissionService $metadataPermissionService,
     ) {}
 
     /**
@@ -85,21 +84,9 @@ final readonly class MetadataWriterService
      */
     private function updateFields(int $fileUid, int $metadataUid, array $updateData): array
     {
-        $existing = $this->findExistingMetadata($fileUid, $metadataUid);
-        $this->assertCanWrite($fileUid, (int)($existing['sys_language_uid'] ?? 0), array_keys($updateData));
-        if ($existing !== []) {
-            $this->assertLiveMetadata($fileUid, $existing);
-        }
         $metadata = $this->resolveMetadata($fileUid, $metadataUid);
-        $this->assertLiveMetadata($fileUid, $metadata);
 
         return $this->metaDataRepository->update($fileUid, $updateData, $metadata);
-    }
-
-    /** @param list<string> $fields */
-    public function assertCanWrite(int $fileUid, int $languageId = 0, array $fields = ['alternative']): void
-    {
-        $this->metadataPermissionService->assertCanWrite($fileUid, $languageId, $fields);
     }
 
     /**
@@ -112,7 +99,6 @@ final readonly class MetadataWriterService
             return $metadata;
         }
 
-        $this->assertCanWrite($fileUid);
         return $this->metaDataRepository->createMetaDataRecord($fileUid);
     }
 
@@ -162,8 +148,8 @@ final readonly class MetadataWriterService
 
     /**
      * Creates a translation through DataHandler's normal "localize" command,
-     * then writes permitted fields through MetaDataRepository in the live
-     * workspace only. Field/table/language and file access are checked first.
+     * then writes the translated fields through MetaDataRepository. This
+     * preserves TYPO3's language fields, parent relation and diff source.
      *
      * @return array<string, mixed>
      */
@@ -179,14 +165,10 @@ final readonly class MetadataWriterService
         if ($defaultMetadataUid <= 0 || $languageId <= 0 || trim($altText) === '') {
             throw new \InvalidArgumentException('A default metadata record, target language and translated ALT text are required.', 1775347200);
         }
-        $this->assertCanWrite($fileUid, $languageId, array_keys(array_filter([
-            'alternative' => $altText, 'title' => $title, 'description' => $description,
-        ], static fn(string $value): bool => $value !== '')));
         $defaultMetadata = $this->findByUidAndFileUid($defaultMetadataUid, $fileUid);
         if ($defaultMetadata === [] || (int)($defaultMetadata['sys_language_uid'] ?? 0) !== 0) {
             throw new \InvalidArgumentException('Localized metadata must be created from its language-0 source record.', 1775347203);
         }
-        $this->assertLiveMetadata($fileUid, $defaultMetadata);
 
         $metadata = $this->findLocalizedMetadata($fileUid, $defaultMetadataUid, $languageId);
         if ($metadata === []) {
@@ -196,7 +178,6 @@ final readonly class MetadataWriterService
         if ($metadata === []) {
             throw new \RuntimeException(sprintf('TYPO3 could not create metadata translation %d for record %d.', $languageId, $defaultMetadataUid), 1775347201);
         }
-        $this->assertLiveMetadata($fileUid, $metadata);
 
         $updateData = ['alternative' => $altText];
         if ($title !== '') {
@@ -207,18 +188,6 @@ final readonly class MetadataWriterService
         }
 
         return $this->metaDataRepository->update($fileUid, $updateData, $metadata);
-    }
-
-    /** @param array<string, mixed> $metadata */
-    private function assertLiveMetadata(int $fileUid, array $metadata): void
-    {
-        if ((int)($metadata['uid'] ?? 0) <= 0
-            || (int)($metadata['file'] ?? 0) !== $fileUid
-            || (int)($metadata['t3ver_wsid'] ?? 0) !== 0
-            || (int)($metadata['t3ver_oid'] ?? 0) !== 0
-        ) {
-            throw new \RuntimeException('You do not have permission to generate alt text for this image.');
-        }
     }
 
     /**
@@ -256,8 +225,5 @@ final readonly class MetadataWriterService
             ],
         ], $backendUser);
         $dataHandler->process_cmdmap();
-        if ($dataHandler->errorLog !== []) {
-            throw new \RuntimeException('TYPO3 could not create the requested metadata translation.');
-        }
     }
 }

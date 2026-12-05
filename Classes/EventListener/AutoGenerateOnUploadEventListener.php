@@ -8,18 +8,14 @@ use AutoAltAi\AltTextGenerator\Service\AutoAltApiService;
 use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
 use AutoAltAi\AltTextGenerator\Service\ErrorLogService;
-use AutoAltAi\AltTextGenerator\Service\FileAccessService;
-use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\FileRenameService;
+use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\HistoryService;
 use AutoAltAi\AltTextGenerator\Service\MetadataWriterService;
-use AutoAltAi\AltTextGenerator\Service\PermissionsService;
 use AutoAltAi\AltTextGenerator\Service\SiteLanguageResolver;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
-use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Resource\Event\AfterFileAddedEvent;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\Index\MetaDataRepository;
@@ -38,37 +34,13 @@ final readonly class AutoGenerateOnUploadEventListener
         private AltTextTranslationService $altTextTranslationService,
         private ErrorLogService $errorLogService,
         private LoggerInterface $logger,
-        private PermissionsService $permissionsService,
-        private FileAccessService $fileAccessService,
     ) {}
 
     #[AsEventListener(identifier: 'alt-text-generator/auto-generate-on-upload')]
     public function __invoke(AfterFileAddedEvent $event): void
     {
-        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
-        $backendUser = $GLOBALS['BE_USER'] ?? null;
-        if (!$request instanceof ServerRequestInterface
-            || !$backendUser instanceof BackendUserAuthentication
-            || (int)($backendUser->user['uid'] ?? 0) <= 0
-        ) {
-            return;
-        }
-        try {
-            if (!ApplicationType::fromRequest($request)->isBackend()) {
-                return;
-            }
-        } catch (\RuntimeException | \LogicException) {
-            // Upload events can also originate from imports or incomplete request contexts.
-            return;
-        }
-
         $file = $event->getFile();
         if (!$file instanceof File || !$this->generateRequestFactory->isGenerableImage($file)) {
-            return;
-        }
-        if (!$this->permissionsService->canUseSingleGeneration($backendUser)
-            || !$this->fileAccessService->canGenerateForFile($backendUser, $file)
-        ) {
             return;
         }
 
@@ -85,15 +57,6 @@ final readonly class AutoGenerateOnUploadEventListener
 
         if (!$this->generateRequestFactory->isAllowedExtension($file->getExtension(), (string)($configuration['allowedImageExtensions'] ?? ''))) {
             return;
-        }
-
-        // Metadata and rename are separate permissions. Do not request a paid
-        // filename when only metadata generation is authorized.
-        if ($renameFile && !$this->fileAccessService->canRenameForFile($backendUser, $file)) {
-            $renameFile = false;
-            if (!$generateMetadata) {
-                return;
-            }
         }
 
         $metadata = [];
@@ -114,12 +77,6 @@ final readonly class AutoGenerateOnUploadEventListener
             $languageSelection = $this->siteLanguageResolver->resolveForFile($file->getUid());
             $language = $languageSelection?->source->historyLanguage() ?? $language;
 
-            if ($generateMetadata) {
-                $this->metadataWriterService->assertCanWrite($file->getUid(), 0, array_keys(array_filter([
-                    'alternative' => true, 'title' => $this->isEnabled($configuration['generateTitle'] ?? true),
-                    'description' => $this->isEnabled($configuration['generateDescription'] ?? true),
-                ])));
-            }
             $result = $this->autoAltApiService->generateAltText(
                 $this->generateRequestFactory->buildFromFile(
                     $file,
@@ -133,7 +90,7 @@ final readonly class AutoGenerateOnUploadEventListener
                 )
             );
             if ($renameFile) {
-                $this->renameUploadedFile($configuration, $file, trim($result->filename), $result->assetId !== null ? (string)$result->assetId : '', $backendUser);
+                $this->renameUploadedFile($configuration, $file, trim($result->filename), $result->assetId !== null ? (string)$result->assetId : '');
             }
             if ($generateMetadata) {
                 $altText = trim($result->altText);
@@ -246,18 +203,19 @@ final readonly class AutoGenerateOnUploadEventListener
     /**
      * @param array<string, mixed> $configuration
      */
-    private function renameUploadedFile(array $configuration, File $file, string $filename, string $apiRequestId, BackendUserAuthentication $backendUser): void
+    private function renameUploadedFile(array $configuration, File $file, string $filename, string $apiRequestId): void
     {
         if ($filename === '') {
             $this->logRenameFailure($configuration, $file, 'AutoAlt.ai did not return a filename. The uploaded file was not renamed.');
             return;
         }
 
+        $backendUser = $GLOBALS['BE_USER'] ?? null;
         $result = $this->fileRenameService->renameAfterUpload(
             file: $file,
             requestedBasename: $filename,
             apiRequestId: $apiRequestId,
-            backendUser: $backendUser,
+            backendUser: $backendUser instanceof BackendUserAuthentication ? $backendUser : null,
         );
         if (!$result->success && !$result->skipped) {
             $this->logRenameFailure($configuration, $file, $result->message);

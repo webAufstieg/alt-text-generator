@@ -32,16 +32,16 @@ final readonly class RenameFileQueryService
     public function find(array $filter, string $allowedExtensions, BackendUserAuthentication $backendUser): array
     {
         if ($filter['tab'] === 'history') {
-            return $this->findHistory($filter, $backendUser);
+            return $this->findHistory($filter);
         }
 
         $extensions = $this->normalizeExtensions($allowedExtensions);
         $offset = ($filter['page'] - 1) * $filter['limit'];
         if ($filter['tab'] === 'poor') {
-            [$rows, $total] = $this->findPoorRows($filter, $extensions, $offset, $filter['limit'], $backendUser);
+            [$rows, $total] = $this->findPoorRows($filter, $extensions, $offset, $filter['limit']);
         } else {
-            $total = $this->countFileRows($filter, $extensions, $backendUser);
-            $rows = $this->fetchFileRows($filter, $extensions, $offset, $filter['limit'], $backendUser);
+            $total = $this->countFileRows($filter, $extensions);
+            $rows = $this->fetchFileRows($filter, $extensions, $offset, $filter['limit']);
         }
 
         $items = [];
@@ -61,18 +61,18 @@ final readonly class RenameFileQueryService
     }
 
     /** @return array{total:int, poor:int, renamed:int, history:int} */
-    public function getStatistics(string $allowedExtensions, ?BackendUserAuthentication $backendUser = null): array
+    public function getStatistics(string $allowedExtensions): array
     {
         $filter = ['tab' => 'all', 'search' => '', 'referencedOnly' => false, 'skipProcessed' => false, 'page' => 1, 'limit' => 10];
         $extensions = $this->normalizeExtensions($allowedExtensions);
-        $total = $this->countFileRows($filter, $extensions, $backendUser);
-        [, $poor] = $this->findPoorRows($filter, $extensions, PHP_INT_MAX, 1, $backendUser);
+        $total = $this->countFileRows($filter, $extensions);
+        [, $poor] = $this->findPoorRows($filter, $extensions, PHP_INT_MAX, 1);
 
         return [
             'total' => $total,
             'poor' => $poor,
-            'renamed' => $this->countVisibleHistory($backendUser, true),
-            'history' => $this->countVisibleHistory($backendUser),
+            'renamed' => $this->historyRepository->countSuccessfullyRenamedFiles(),
+            'history' => $this->historyRepository->countEntries(),
         ];
     }
 
@@ -80,13 +80,13 @@ final readonly class RenameFileQueryService
      * @param list<string> $extensions
      * @return array{0:list<array<string,mixed>>,1:int}
      */
-    private function findPoorRows(array $filter, array $extensions, int $wantedOffset, int $limit, ?BackendUserAuthentication $backendUser = null): array
+    private function findPoorRows(array $filter, array $extensions, int $wantedOffset, int $limit): array
     {
         $matched = 0;
         $selected = [];
         $databaseOffset = 0;
         do {
-            $rows = $this->fetchFileRows($filter, $extensions, $databaseOffset, self::CHUNK_SIZE, $backendUser);
+            $rows = $this->fetchFileRows($filter, $extensions, $databaseOffset, self::CHUNK_SIZE);
             foreach ($rows as $row) {
                 if (!$this->filenameQualityService->isPoor((string)$row['name'])) {
                     continue;
@@ -103,9 +103,9 @@ final readonly class RenameFileQueryService
     }
 
     /** @param list<string> $extensions */
-    private function fetchFileRows(array $filter, array $extensions, int $offset, int $limit, ?BackendUserAuthentication $backendUser = null): array
+    private function fetchFileRows(array $filter, array $extensions, int $offset, int $limit): array
     {
-        $queryBuilder = $this->createFileQuery($filter, $extensions, $backendUser);
+        $queryBuilder = $this->createFileQuery($filter, $extensions);
         $queryBuilder
             ->select('f.*')
             ->addSelectLiteral(
@@ -122,16 +122,16 @@ final readonly class RenameFileQueryService
     }
 
     /** @param list<string> $extensions */
-    private function countFileRows(array $filter, array $extensions, ?BackendUserAuthentication $backendUser = null): int
+    private function countFileRows(array $filter, array $extensions): int
     {
-        return (int)$this->createFileQuery($filter, $extensions, $backendUser)
+        return (int)$this->createFileQuery($filter, $extensions)
             ->count('f.uid')
             ->executeQuery()
             ->fetchOne();
     }
 
     /** @param list<string> $extensions */
-    private function createFileQuery(array $filter, array $extensions, ?BackendUserAuthentication $backendUser = null): QueryBuilder
+    private function createFileQuery(array $filter, array $extensions): QueryBuilder
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('sys_file');
         $queryBuilder->from('sys_file', 'f')->where(
@@ -161,14 +161,13 @@ final readonly class RenameFileQueryService
             $queryBuilder->andWhere($queryBuilder->expr()->or(...$conditions));
         }
 
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'f.uid', $backendUser);
         return $queryBuilder;
     }
 
     /** @return array{items:list<array<string,mixed>>, total:int, page:int, pages:int, limit:int} */
-    private function findHistory(array $filter, BackendUserAuthentication $backendUser): array
+    private function findHistory(array $filter): array
     {
-        $base = function () use ($filter, $backendUser): QueryBuilder {
+        $base = function () use ($filter): QueryBuilder {
             $queryBuilder = $this->connectionPool->getQueryBuilderForTable(RenameHistoryRepository::TABLE);
             $queryBuilder->from(RenameHistoryRepository::TABLE, 'h');
             if ($filter['referencedOnly']) {
@@ -188,7 +187,6 @@ final readonly class RenameFileQueryService
                 }
                 $queryBuilder->andWhere($queryBuilder->expr()->or(...$conditions));
             }
-            $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'h.file_uid', $backendUser);
             return $queryBuilder;
         };
 
@@ -223,22 +221,6 @@ final readonly class RenameFileQueryService
         }
 
         return $this->pageResult($items, $total, $filter['page'], $filter['limit']);
-    }
-
-    private function countVisibleHistory(?BackendUserAuthentication $backendUser, bool $successfulOnly = false): int
-    {
-        $query = $this->connectionPool->getQueryBuilderForTable(RenameHistoryRepository::TABLE);
-        $query->from(RenameHistoryRepository::TABLE, 'h');
-        if ($successfulOnly) {
-            $query->where($query->expr()->in('h.status', $query->createNamedParameter(['success', 'undone'], Connection::PARAM_STR_ARRAY)));
-        }
-        $this->fileAccessService->restrictQueryToReadableFiles($query, 'h.file_uid', $backendUser);
-        if ($successfulOnly) {
-            $query->selectLiteral('COUNT(DISTINCT h.file_uid)');
-        } else {
-            $query->count('h.uid');
-        }
-        return (int)$query->executeQuery()->fetchOne();
     }
 
     /** @param list<int|string> $uids @return array<int,array<string,mixed>> */

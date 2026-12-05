@@ -18,7 +18,6 @@ final readonly class HistoryService
 
     public function __construct(
         private ConnectionPool $connectionPool,
-        private FileAccessService $fileAccessService,
     ) {}
 
     public function recordSuccess(
@@ -87,7 +86,6 @@ final readonly class HistoryService
         $queryBuilder = $this->getConnection()->createQueryBuilder();
         $queryBuilder->from(self::TABLE);
         $this->applyFilters($queryBuilder, $statusFilter, $sourceFilter, $search, $languageFilter);
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'file_uid');
 
         $total = (int)(clone $queryBuilder)->count('uid')->executeQuery()->fetchOne();
         $totalPages = $total > 0 ? (int)ceil($total / $perPage) : 1;
@@ -121,12 +119,10 @@ final readonly class HistoryService
     {
         $queryBuilder = $this->getConnection()->createQueryBuilder();
 
-        $queryBuilder->from(self::TABLE);
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'file_uid');
         $languages = $queryBuilder
             ->selectLiteral('DISTINCT language')
             ->from(self::TABLE)
-            ->andWhere(
+            ->where(
                 $queryBuilder->expr()->neq('language', $queryBuilder->createNamedParameter('', Connection::PARAM_STR))
             )
             ->orderBy('language', 'ASC')
@@ -140,12 +136,10 @@ final readonly class HistoryService
     {
         $queryBuilder = $this->getConnection()->createQueryBuilder();
 
-        $queryBuilder->from(self::TABLE);
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'file_uid');
         return (int)$queryBuilder
             ->selectLiteral('COUNT(DISTINCT file_uid)')
             ->from(self::TABLE)
-            ->andWhere(
+            ->where(
                 $queryBuilder->expr()->eq(
                     'status',
                     $queryBuilder->createNamedParameter('success', Connection::PARAM_STR)
@@ -192,16 +186,7 @@ final readonly class HistoryService
             ->executeQuery()
             ->fetchAssociative();
 
-        if ($row === false) {
-            return null;
-        }
-        $user = $GLOBALS['BE_USER'] ?? null;
-        if (!$user instanceof \TYPO3\CMS\Core\Authentication\BackendUserAuthentication
-            || !$this->fileAccessService->canReadFileUid($user, (int)$row['file_uid'])
-        ) {
-            return null;
-        }
-        return $this->buildEntry($row);
+        return $row !== false ? $this->buildEntry($row) : null;
     }
 
     public function updateGeneratedAltText(int $uid, string $altText): bool
@@ -263,7 +248,6 @@ final readonly class HistoryService
         $queryBuilder = $this->getConnection()->createQueryBuilder();
         $queryBuilder->from(self::TABLE);
         $this->applyFilters($queryBuilder, $statusFilter, $sourceFilter, $search, $languageFilter);
-        $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'file_uid');
 
         $rows = (clone $queryBuilder)
             ->select('status')

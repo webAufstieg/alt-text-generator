@@ -19,7 +19,6 @@ final readonly class AiFilenameService
         private FileRenameService $fileRenameService,
         private ConfigurationService $configurationService,
         private SiteLanguageResolver $siteLanguageResolver,
-        private FileAccessService $fileAccessService,
     ) {}
 
     public function rename(int $fileUid, string $websiteDomain, BackendUserAuthentication $backendUser): FileRenameResult
@@ -30,9 +29,6 @@ final readonly class AiFilenameService
 
         try {
             $file = $this->resourceFactory->getFileObject($fileUid);
-            if (!$this->fileAccessService->canRenameForFile($backendUser, $file)) {
-                return new FileRenameResult(false, $fileUid, message: 'You do not have permission to rename this file.');
-            }
             $configuration = $this->configurationService->get();
             if (!$this->requestFactory->isGenerableImage($file)
                 || !$this->requestFactory->isAllowedExtension($file->getExtension(), (string)($configuration['allowedImageExtensions'] ?? ''))

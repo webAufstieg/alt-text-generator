@@ -55,7 +55,7 @@ final readonly class BulkRenameController
         $filter = $this->sanitizeFilter($request->getQueryParams());
         $allowedExtensions = trim((string)($configuration['allowedImageExtensions'] ?? ''));
         $result = $this->queryService->find($filter, $allowedExtensions, $this->getBackendUser());
-        $statistics = $this->queryService->getStatistics($allowedExtensions, $this->getBackendUser());
+        $statistics = $this->queryService->getStatistics($allowedExtensions);
         $statistics['poorPercent'] = $statistics['total'] > 0 ? min(100, (int)round(($statistics['poor'] / $statistics['total']) * 100)) : 0;
         $statistics['renamedPercent'] = $statistics['total'] > 0 ? min(100, (int)round(($statistics['renamed'] / $statistics['total']) * 100)) : 0;
         $canRename = $this->permissionsService->canUseBulkGeneration($this->getBackendUser());

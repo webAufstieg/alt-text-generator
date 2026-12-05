@@ -186,10 +186,6 @@ final readonly class HistoryController
 
         try {
             $metadata = $this->metadataWriterService->resolveMetadata($entry->fileUid, $entry->metadataUid);
-            $this->metadataWriterService->assertCanWrite($entry->fileUid, (int)($metadata['sys_language_uid'] ?? 0), array_keys(array_filter([
-                'alternative' => true, 'title' => $this->isEnabled($configuration['generateTitle'] ?? true),
-                'description' => $this->isEnabled($configuration['generateDescription'] ?? true),
-            ])));
             $result = $this->autoAltApiService->generateAltText(
                 $this->generateRequestFactory->buildFromFile($file, $configuration, $websiteDomain, languageOverride: $language)
             );
