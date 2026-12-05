@@ -1,6 +1,6 @@
 # AutoAlt.ai for TYPO3
 
-Version **1.0.9** · Extension key `alt_text_generator` · GPL-2.0-or-later
+Version **1.0.10** · Extension key `alt_text_generator` · GPL-2.0-or-later
 
 Generate image alternative text, titles, descriptions, and SEO-friendly filenames
 through AutoAlt.ai from TYPO3's File Abstraction Layer (FAL). Editors can review
@@ -13,7 +13,7 @@ the declared compatibility range is not a certification of every TYPO3/PHP combi
 - English and German backend interfaces, following each backend user's language.
 - Single-image generation from the metadata form and selected Filelist items.
 - Browser-driven bulk generation with independent Generate, Keep, or Clear actions.
-- Automatic generation and optional AI filename renaming on upload.
+- Automatic generation and optional AI filename renaming on authorized backend uploads.
 - Bulk filename review, manual or AI renaming, rename history, and supported undo.
 - Writing style, length, prefix/suffix, keywords, and custom prompt controls.
 - Generation history, inline editing, retries, and error diagnostics.
@@ -47,7 +47,7 @@ The privacy behavior suite uses mocked TYPO3 adapters, persistence, and HTTP.
 Install the public package from your TYPO3 project root:
 
 ```bash
-composer require autoaltai/alt-text-generator:^1.0.9
+composer require autoaltai/alt-text-generator:^1.0.10
 vendor/bin/typo3 extension:setup
 ```
 
@@ -81,10 +81,27 @@ Review these defaults before uploading images:
 | Completion email notification | Disabled |
 | Share diagnostic data with AutoAlt.ai | Disabled |
 
+Upload automation runs only for authenticated backend users with generation and
+file metadata permissions. Frontend form uploads and CLI/imports without a
+backend request do not trigger automatic generation or renaming. Automatic
+renaming also requires file read and rename permissions; metadata generation can
+still run when it is authorized separately and rename permission is absent.
+
 Writing style, prefix/suffix, SEO keywords, negative keywords, and a custom prompt
 are optional. Language selection follows TYPO3 site languages. The API endpoint,
 30-second request timeout, enabled API-error logging, and use of image content
 rather than public image URLs are fixed by the code, not configurable options.
+
+Generation also respects excluded metadata fields and allowed editing languages.
+When title generation is enabled, an editor must be allowed to edit the title
+field too. Metadata automation is available in the live workspace only; it does
+not update workspace versions. Rebuild TYPO3 caches after updating to refresh the
+service container.
+
+Folder selections are resolved in pages, with a shared budget of 5,000 examined
+files and a bounded number of visited folders. Non-images count toward that
+budget. Reaching a budget reports a truncated selection; select smaller folders
+to process the remainder.
 
 Backend users need module access, appropriate FAL mounts, and metadata permissions.
 Optional User TSconfig controls:
@@ -277,7 +294,7 @@ for deployment and release smoke checks.
 
 Maintain this repository for all future versions. Update `ext_emconf.php`,
 `Documentation/guides.xml`, the current README version, and [CHANGELOG.md](CHANGELOG.md)
-before committing and tagging the next release, such as `v1.0.9` or `v1.1.0`. Composer infers
+before committing and tagging the next release, such as `v1.0.10` or `v1.1.0`. Composer infers
 package versions from Git tags; do not add a hardcoded `version` field.
 Follow [RELEASE.md](RELEASE.md) for the full workflow and archive command.
 

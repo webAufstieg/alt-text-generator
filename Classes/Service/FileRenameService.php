@@ -54,11 +54,9 @@ final readonly class FileRenameService
     /**
      * Renames a file immediately after it has been added to a FAL storage.
      *
-     * The event can run outside an interactive backend request (for example
-     * during an import), where no BackendUserAuthentication is available. In
-     * that case the rename is still limited to writable FAL storages; TYPO3's
-     * normal upload workflow remains the authority that allowed the file to be
-     * added in the first place.
+     * Automatic rename requires an authenticated backend user. The nullable
+     * argument is retained for callers, but absence of a user never authorizes
+     * a rename, including when this method is called outside the upload listener.
      */
     public function renameAfterUpload(
         File $file,
@@ -197,6 +195,9 @@ final readonly class FileRenameService
 
     private function assertRenameAllowed(File $file, ?BackendUserAuthentication $backendUser): void
     {
+        if ($backendUser === null || (int)($backendUser->user['uid'] ?? 0) <= 0) {
+            throw new \RuntimeException('You do not have permission to rename this file.');
+        }
         if ($file->isMissing()) {
             throw new \RuntimeException('The physical file is missing.');
         }
@@ -210,7 +211,9 @@ final readonly class FileRenameService
         if (!$storage->isWritable()) {
             throw new \RuntimeException('The file storage is read-only.');
         }
-        if ($backendUser !== null && !$backendUser->isAdmin() && !$storage->checkFileActionPermission('rename', $file)) {
+        if (!$backendUser->isAdmin()
+            && (!$storage->checkFileActionPermission('read', $file) || !$storage->checkFileActionPermission('rename', $file))
+        ) {
             throw new \RuntimeException('You do not have permission to rename this file.');
         }
     }
