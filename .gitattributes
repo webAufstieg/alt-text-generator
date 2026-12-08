@@ -18,3 +18,4 @@
 /Tests/** export-ignore
 
 /dist export-ignore
+/RELEASE.md export-ignore
