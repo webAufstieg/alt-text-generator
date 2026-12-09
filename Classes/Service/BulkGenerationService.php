@@ -26,7 +26,6 @@ final readonly class BulkGenerationService
     public const BATCH_SIZE = 1;
 
     private const MAX_SELECTION_FILES = 100;
-    private const MAX_RESOLUTION_FILES = 5000;
 
     public function __construct(
         private ImageScannerService $imageScannerService,
@@ -234,20 +233,7 @@ final readonly class BulkGenerationService
         array $folderIdentifiers,
         ?BackendUserAuthentication $backendUser = null,
     ): array {
-        $folderFileUids = $folderIdentifiers !== [] ? $this->imageScannerService->findImageUidsInFolders($folderIdentifiers, $backendUser) : [];
-        $combinedUids = array_values(array_unique(array_merge($fileUids, $folderFileUids)));
-        if ($backendUser !== null && !$backendUser->isAdmin()) {
-            $combinedUids = array_values(array_filter(
-                $combinedUids,
-                fn(int $fileUid): bool => $this->fileAccessService->canGenerateForFileUid($backendUser, $fileUid)
-            ));
-        }
-        $truncated = count($combinedUids) > self::MAX_RESOLUTION_FILES;
-
-        return [
-            'fileUids' => array_slice($combinedUids, 0, self::MAX_RESOLUTION_FILES),
-            'truncated' => $truncated,
-        ];
+        return $this->imageScannerService->resolveImageUidsInFolders($folderIdentifiers, $backendUser, $fileUids);
     }
 
     /**
@@ -274,15 +260,9 @@ final readonly class BulkGenerationService
         string $negativeKeywords = '',
         ?BackendUserAuthentication $backendUser = null,
     ): BulkProcessResult {
-        $folderFileUids = $folderIdentifiers !== [] ? $this->imageScannerService->findImageUidsInFolders($folderIdentifiers, $backendUser) : [];
-        $combinedUids = array_values(array_unique(array_merge($fileUids, $folderFileUids)));
-        if ($backendUser !== null && !$backendUser->isAdmin()) {
-            $combinedUids = array_values(array_filter(
-                $combinedUids,
-                fn(int $fileUid): bool => $this->fileAccessService->canGenerateForFileUid($backendUser, $fileUid)
-            ));
-        }
-        $truncated = count($combinedUids) > self::MAX_SELECTION_FILES;
+        $resolved = $this->imageScannerService->resolveImageUidsInFolders($folderIdentifiers, $backendUser, $fileUids);
+        $combinedUids = $resolved['fileUids'];
+        $truncated = $resolved['truncated'] || count($combinedUids) > self::MAX_SELECTION_FILES;
         $combinedUids = array_slice($combinedUids, 0, self::MAX_SELECTION_FILES);
 
         $result = $this->processFileUids(
@@ -344,6 +324,7 @@ final readonly class BulkGenerationService
                 if ($backendUser !== null && !$this->fileAccessService->canGenerateForFile($backendUser, $file)) {
                     throw new \RuntimeException('You do not have permission to generate alt text for this image.');
                 }
+                $this->metadataWriterService->assertCanWrite($item->fileUid, 0, array_keys(array_filter($fieldActions, static fn(string $action): bool => $action !== 'keep')));
                 $generatedValues = [];
                 $languageSelection = $this->siteLanguageResolver->resolveForFile($item->fileUid);
                 $requestLanguage = $languageSelection?->source->languageCode ?? $language;

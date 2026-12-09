@@ -5,7 +5,7 @@
 Usage
 =====
 
-The extension adds **Media > AutoAlt.ai** to the TYPO3 backend. The module is
+The extension adds **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai** to the TYPO3 backend. The module is
 available to backend users who have the module and file permissions described
 in :ref:`configuration-permissions`.
 
@@ -19,7 +19,7 @@ product images.
 Start at the dashboard
 ======================
 
-Open **Media > AutoAlt.ai > Bulk Alt Text Generator**. The dashboard shows:
+Open **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Bulk Alt Text Generator**. The dashboard shows:
 
 * the total number of images and the number missing alt text;
 * images with short alt text, based on the configured threshold;
@@ -53,7 +53,7 @@ Generate metadata in bulk
 #. Review the number shown on the **Generate** button and start the batch.
 #. Keep the browser tab open until the progress panel reports completion.
 #. Review generated records in **Media > Filelist** or in
-   **Media > AutoAlt.ai > Alt Text History**.
+   **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Alt Text History**.
 
 Bulk processing is browser-driven AJAX processing. Closing the tab, losing
 the browser connection, or putting the computer to sleep stops further
@@ -114,7 +114,7 @@ best suited to media libraries with a consistent editorial process.
 Rename image files with AI
 ==========================
 
-Open **Media > AutoAlt.ai > Bulk Rename Images** to review image filenames
+Open **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Bulk Rename Images** to review image filenames
 and generate SEO-friendly replacements. You can filter the list, select files,
 and either rename manually or request an AI name. The preview/audit view helps
 identify poorly named files before making changes.
@@ -135,7 +135,7 @@ previous filename is available. Read-only or unsupported files are skipped.
 Review history and retry failures
 =================================
 
-**Media > AutoAlt.ai > Alt Text History** lists generation attempts with their
+**File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Alt Text History** lists generation attempts with their
 source, status, language, generated values, and error information. Use the
 filters to find a specific task. Failed generation attempts can be retried,
 and metadata values can be reviewed and edited inline.

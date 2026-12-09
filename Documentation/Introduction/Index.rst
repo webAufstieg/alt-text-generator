@@ -102,7 +102,7 @@ Supported image types
 
 The default setting includes ``jpg``, ``jpeg``, ``png``, ``webp``, ``gif``,
 ``avif``, and ``svg``. Administrators can change the allowed list in
-:doc:`Configuration/Index`.
+:doc:`/Configuration/Index`.
 
 Accessibility and SEO
 =====================

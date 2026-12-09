@@ -1,6 +1,6 @@
 # AutoAlt.ai for TYPO3
 
-Version **1.0.9** · Extension key `alt_text_generator` · GPL-2.0-or-later
+Version **1.0.11** · Extension key `alt_text_generator` · GPL-2.0-or-later
 
 Generate image alternative text, titles, descriptions, and SEO-friendly filenames
 through AutoAlt.ai from TYPO3's File Abstraction Layer (FAL). Editors can review
@@ -47,7 +47,7 @@ The privacy behavior suite uses mocked TYPO3 adapters, persistence, and HTTP.
 Install the public package from your TYPO3 project root:
 
 ```bash
-composer require autoaltai/alt-text-generator:^1.0.9
+composer require autoaltai/alt-text-generator:^1.0.11
 vendor/bin/typo3 extension:setup
 ```
 
@@ -60,6 +60,24 @@ For an existing classic TYPO3 13 installation, extract the extension contents
 into `typo3conf/ext/alt_text_generator/`, activate it in Extension Manager, and
 apply the schema. Do not copy the backup ZIP or development tools into that folder.
 The source archive uses the extension files at its root, not a nested project directory.
+
+## Updating to 1.0.11
+
+There is no database schema migration for this update. Rebuild the TYPO3 service
+container and flush caches after replacing the source so new constructor
+dependencies are loaded:
+
+```bash
+vendor/bin/typo3 cache:flush
+vendor/bin/typo3 cache:warmup
+```
+
+Automatic generation and renaming on upload require an authenticated backend
+request and the editor's file and feature permissions. Frontend uploads and CLI
+imports do not trigger upload automation. Editors only see readable files in
+history and statistics. Metadata generation/writes require the live workspace,
+allowed fields and access to the target language. Explicit CLI service consumers
+must authenticate TYPO3's CLI user; they do not enable upload automation.
 
 ## Configuration
 
@@ -250,7 +268,8 @@ LICENSE.txt               Existing GPL license
 ```
 
 `Tests/Unit/` preserves the existing PHPUnit suite; `Tests/Privacy/` adds isolated
-privacy behavior checks. Tests are available in Git and excluded from release archives. No `ext_tables.php` is needed. See
+privacy behavior checks; `Tests/Integration/Security/` covers database visibility,
+request-scoped permission caching and authenticated CLI behavior. Tests are available in Git and excluded from release archives. No `ext_tables.php` is needed. See
 [TYPO3's extension structure reference](https://docs.typo3.org/m/typo3/reference-coreapi/13.4/en-us/ExtensionArchitecture/FileStructure/Index.html).
 
 ## Testing and validation
@@ -262,7 +281,7 @@ composer test
 ```
 
 `composer test` validates Composer metadata, PHP syntax and YAML configuration,
-runs the preserved PHPUnit unit suite, and runs the isolated privacy behavior
+runs the PHPUnit unit and SQLite security integration suites, and runs the isolated privacy behavior
 suite. You can run the suites individually with `composer test:unit` and
 `composer test:privacy`.
 

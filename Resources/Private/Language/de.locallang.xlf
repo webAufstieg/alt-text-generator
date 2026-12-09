@@ -2105,6 +2105,10 @@ Fehlgeschlagen: %d
                 <source>You do not have permission to generate alt text for this image.</source>
                 <target>Sie haben keine Berechtigung, Alt-Text für dieses Bild zu generieren.</target>
             </trans-unit>
+            <trans-unit id="error.workspace.liveOnly" resname="error.workspace.liveOnly" approved="yes">
+                <source>AutoAlt only works in the live workspace. Please switch to Live.</source>
+                <target>AutoAlt funktioniert nur in der Live-Arbeitsumgebung. Bitte wechseln Sie zu Live.</target>
+            </trans-unit>
             <trans-unit id="error.image.missing" resname="error.image.missing" approved="yes">
                 <source>Image #%d no longer exists.</source>
                 <target>Bild Nr. %d existiert nicht mehr.</target>

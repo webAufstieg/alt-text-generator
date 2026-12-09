@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Controller;
 
+use AutoAltAi\AltTextGenerator\Exception\LiveWorkspaceRequiredException;
 use AutoAltAi\AltTextGenerator\Service\HistoryService;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
 use AutoAltAi\AltTextGenerator\Service\MetadataWriterService;
@@ -71,6 +72,11 @@ final readonly class HistoryAjaxController
         try {
             $this->metadataWriterService->updateSingleField($entry->fileUid, $entry->metadataUid, 'alternative', $altText);
             $this->historyService->updateGeneratedAltText($uid, $altText);
+        } catch (LiveWorkspaceRequiredException) {
+            return new JsonResponse([
+                'success' => false,
+                'message' => $languageService->sL(self::LLL . 'error.workspace.liveOnly'),
+            ], 403);
         } catch (\Throwable) {
             return new JsonResponse([
                 'success' => false,
@@ -124,6 +130,11 @@ final readonly class HistoryAjaxController
         try {
             $this->metadataWriterService->updateSingleField($entry->fileUid, $entry->metadataUid, 'title', $title);
             $this->historyService->updateGeneratedTitle($uid, $title);
+        } catch (LiveWorkspaceRequiredException) {
+            return new JsonResponse([
+                'success' => false,
+                'message' => $languageService->sL(self::LLL . 'error.workspace.liveOnly'),
+            ], 403);
         } catch (\Throwable) {
             return new JsonResponse([
                 'success' => false,
@@ -177,6 +188,11 @@ final readonly class HistoryAjaxController
         try {
             $this->metadataWriterService->updateSingleField($entry->fileUid, $entry->metadataUid, 'description', $description);
             $this->historyService->updateGeneratedDescription($uid, $description);
+        } catch (LiveWorkspaceRequiredException) {
+            return new JsonResponse([
+                'success' => false,
+                'message' => $languageService->sL(self::LLL . 'error.workspace.liveOnly'),
+            ], 403);
         } catch (\Throwable) {
             return new JsonResponse([
                 'success' => false,

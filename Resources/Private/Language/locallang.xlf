@@ -1315,6 +1315,7 @@ Failed: %d
             <trans-unit id="error.api.emptyAltText" resname="error.api.emptyAltText"><source>AutoAlt.ai returned an empty alt text response.</source></trans-unit>
             <trans-unit id="error.api.emptyTranslation" resname="error.api.emptyTranslation"><source>AutoAlt.ai returned an empty translation.</source></trans-unit>
             <trans-unit id="error.image.noPermission" resname="error.image.noPermission"><source>You do not have permission to generate alt text for this image.</source></trans-unit>
+            <trans-unit id="error.workspace.liveOnly" resname="error.workspace.liveOnly"><source>AutoAlt only works in the live workspace. Please switch to Live.</source></trans-unit>
             <trans-unit id="error.image.missing" resname="error.image.missing"><source>Image #%d no longer exists.</source></trans-unit>
             <trans-unit id="error.image.unreadable" resname="error.image.unreadable"><source>File contents could not be read for image #%d.</source></trans-unit>
             <trans-unit id="error.diagnostics.noApiKey" resname="error.diagnostics.noApiKey"><source>Connect an AutoAlt.ai API key before sending diagnostics.</source></trans-unit>

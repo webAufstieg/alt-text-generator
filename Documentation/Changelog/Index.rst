@@ -8,6 +8,34 @@ Changelog
 See the root CHANGELOG.md for the maintained Markdown history. Earlier release
 notes are preserved below.
 
+1.0.11 — 9 December 2026
+------------------------
+
+- Restricted upload automation to authorized, authenticated backend requests.
+- Checked read/rename access before paid AI filename requests and at rename time.
+- Applied file access to history, statistics, filters, totals and pagination.
+- Enforced metadata table, field, language and file permissions; writes are
+  restricted to the live workspace and reject workspace/version records.
+- Bounded folder selection discovery to 5,000 examined files, with paged folder
+  traversal, duplicate detection, a folder budget and truncation reporting.
+- Verified Filelist AJAX module access on TYPO3 13.4 and 14.3 and added security
+  unit tests and SQL integration tests. No database schema change is required.
+- Cached file-read permissions per backend request and user, and reused the
+  filtered query across poor-filename scan chunks. Generation, renaming and
+  metadata-write authorization remains fresh for each action.
+- Added clearer English and German live-workspace messages and verified
+  authenticated CLI behavior.
+- Added request/user isolation and permission-count regression tests, and
+  benchmarked restricted-editor pages with 20,000 indexed images.
+- Rebuild the TYPO3 service container and flush caches after updating so new
+  service dependencies are loaded.
+
+1.0.10 — withdrawn
+------------------
+
+- The earlier 1.0.10 release was withdrawn. Its security changes and subsequent
+  review improvements are included in 1.0.11; the 1.0.10 reference is not reused.
+
 1.0.9 — 30 October 2026
 ----------------------
 

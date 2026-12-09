@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.11 — 2026-12-09
+
+- Restricted upload automation to authenticated backend requests with generation
+  and per-file metadata permissions; frontend uploads and imports without backend
+  request context no longer trigger paid generation or automatic renaming.
+- Checked file read and rename permissions before AI filename requests and again
+  when renaming, including rejection of missing backend users.
+- Applied file access restrictions to generation/rename history, language filters,
+  dashboard statistics, totals, and pagination; inaccessible or missing files are
+  hidden from restricted editors.
+- Enforced file, table, excluded-field and language permissions for metadata
+  writes and before generation/translation requests. Metadata generation and
+  writing require the live workspace; workspace/version records are rejected.
+- Bounded folder discovery itself to 5,000 examined files across a selection,
+  with paged non-recursive traversal, duplicate/cycle detection, and a folder
+  traversal budget. Reaching a budget conservatively marks selection truncated.
+- Verified `media_management` exists in both TYPO3 13.4 and 14.3 and retained the
+  AJAX module-access inheritance. Added unit and database-backed security tests.
+- Cached file-read permissions per backend request and user, and reused the
+  permission-filtered query across poor-filename scan chunks. Generation,
+  renaming and metadata-write permissions are still checked before each action.
+- Added English and German messages explaining that metadata generation and
+  writes require the live workspace, and verified authenticated CLI behavior.
+- Added request/user isolation and permission-count regression tests, and
+  benchmarked restricted-editor pages with 20,000 indexed images.
+- No database schema change is required. Rebuild the TYPO3 service container and
+  flush caches after updating so new service dependencies are loaded.
+
+## 1.0.10 — withdrawn
+
+- The earlier 1.0.10 release was withdrawn. Its security changes and subsequent
+  review improvements are included in 1.0.11; the 1.0.10 reference is not reused.
+
 ## 1.0.9 — 2026-10-30
 
 - Added a complete German backend catalogue while preserving English labels and

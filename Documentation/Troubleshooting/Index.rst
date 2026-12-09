@@ -11,7 +11,7 @@ They normally identify the affected file and the reason a request failed.
 The extension cannot connect to AutoAlt.ai
 ==========================================
 
-#. Open **Media > AutoAlt.ai > Extension Configuration**.
+#. Open **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Extension Configuration**.
 #. Verify the API key or reconnect through the email verification flow.
 #. Confirm that the server can make outbound HTTPS connections to the
    AutoAlt.ai service.

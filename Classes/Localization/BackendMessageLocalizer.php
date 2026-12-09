@@ -43,6 +43,7 @@ final class BackendMessageLocalizer
         'AutoAlt.ai returned an empty alt text response.' => 'error.api.emptyAltText',
         'AutoAlt.ai returned an empty translation.' => 'error.api.emptyTranslation',
         'You do not have permission to generate alt text for this image.' => 'error.image.noPermission',
+        'AutoAlt only works in the live workspace. Please switch to Live.' => 'error.workspace.liveOnly',
         'Connect an AutoAlt.ai API key before sending diagnostics.' => 'error.diagnostics.noApiKey',
         'Connect an AutoAlt.ai API key before using AI rename.' => 'error.rename.noApiKey',
         'Invalid rename request.' => 'error.rename.invalidRequest',
