@@ -39,7 +39,7 @@ Quick start
 
 #. Install the package with Composer.
 #. Apply the database schema update.
-#. Open **Media > AutoAlt.ai > Extension Configuration**.
+#. Open **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Extension Configuration**.
 #. Connect an existing AutoAlt.ai API key or register with your email.
 #. Open **Bulk Alt Text Generator**, review the choices, and process a small
    test set before running your full media library.

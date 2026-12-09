@@ -164,6 +164,9 @@ final class BackendLocalizationTest extends TestCase
         self::assertSame('Manuelle Generierung für „hotel-lobby.jpg“ fehlgeschlagen: AutoAlt.ai hat keinen Alt-Text zurückgegeben.', BackendMessageLocalizer::localize($message, $this->factory->create('de')));
         self::assertSame($message, BackendMessageLocalizer::localize($message, $this->factory->create('default')));
         self::assertSame('Bild Nr. 42 existiert nicht mehr.', BackendMessageLocalizer::localize('Image #42 no longer exists.', $this->factory->create('de')));
+        $workspace = 'AutoAlt only works in the live workspace. Please switch to Live.';
+        self::assertSame('AutoAlt funktioniert nur in der Live-Arbeitsumgebung. Bitte wechseln Sie zu Live.', BackendMessageLocalizer::localize($workspace, $this->factory->create('de')));
+        self::assertSame($workspace, BackendMessageLocalizer::localize($workspace, $this->factory->create('default')));
         $providerMessage = 'Provider detail: asset hotel-lobby.jpg, 50% complete.';
         self::assertSame($providerMessage, BackendMessageLocalizer::localize($providerMessage, $this->factory->create('de')));
     }

@@ -62,10 +62,12 @@
             "@lint:php",
             "@lint:yaml",
             "@test:unit",
+            "@test:integration",
             "@test:privacy"
         ],
         "test:unit": "phpunit --testsuite Unit",
-        "test:privacy": "php Tests/Privacy/run.php"
+        "test:privacy": "php Tests/Privacy/run.php",
+        "test:integration": "phpunit --testsuite SecurityIntegration"
     },
     "config": {
         "sort-packages": true

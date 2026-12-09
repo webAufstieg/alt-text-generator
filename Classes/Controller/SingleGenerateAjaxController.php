@@ -7,6 +7,7 @@ namespace AutoAltAi\AltTextGenerator\Controller;
 use AutoAltAi\AltTextGenerator\Localization\BackendMessageLocalizer;
 
 use AutoAltAi\AltTextGenerator\Exception\AutoAltApiException;
+use AutoAltAi\AltTextGenerator\Exception\LiveWorkspaceRequiredException;
 use AutoAltAi\AltTextGenerator\Service\AutoAltApiService;
 use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
@@ -110,6 +111,10 @@ final readonly class SingleGenerateAjaxController
         $historyLanguage = $languageSelection?->source->historyLanguage() ?? $language;
 
         try {
+            $this->metadataWriterService->assertCanWrite($fileUid, (int)($metadata['sys_language_uid'] ?? 0), array_keys(array_filter([
+                'alternative' => true, 'title' => $this->isEnabled($configuration['generateTitle'] ?? true),
+                'description' => $this->isEnabled($configuration['generateDescription'] ?? true),
+            ])));
             $result = $this->autoAltApiService->generateAltText(
                 $this->generateRequestFactory->buildFromFile($file, $configuration, $websiteDomain, languageOverride: $requestLanguage)
             );
@@ -119,6 +124,12 @@ final readonly class SingleGenerateAjaxController
             }
             $title = $this->isEnabled($configuration['generateTitle'] ?? true) ? trim($result->title) : '';
             $description = $this->isEnabled($configuration['generateDescription'] ?? true) ? trim($result->description) : '';
+        } catch (LiveWorkspaceRequiredException $exception) {
+            // A policy denial before any paid request: not a generation failure.
+            return new JsonResponse([
+                'success' => false,
+                'message' => BackendMessageLocalizer::localize($exception->getMessage(), $languageService),
+            ], 403);
         } catch (AutoAltApiException|\RuntimeException $exception) {
             $this->logFailure($configuration, $file, $exception);
             $this->historyService->recordFailure(

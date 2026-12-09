@@ -13,7 +13,7 @@ grant access to the extension.
 Backend access and permissions
 ==============================
 
-Grant a backend user group access to **Media > AutoAlt.ai** in the usual TYPO3
+Grant a backend user group access to **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai** in the usual TYPO3
 backend module permissions. Users also need access to the relevant FAL storage
 and permission to edit file metadata. The extension does not bypass TYPO3 file
 mount or metadata permissions.
@@ -53,7 +53,7 @@ Recommended editor roles
 API connection and credentials
 ==============================
 
-Open **Media > AutoAlt.ai > Extension Configuration** to connect the site to
+Open **File (TYPO3 13) / Media (TYPO3 14) > AutoAlt.ai > Extension Configuration** to connect the site to
 AutoAlt.ai. A user can connect with an existing API key or create/connect an
 account through the email verification flow.
 
@@ -88,8 +88,7 @@ avoid accidental changes to an entire library.
 Logging and monitoring
 ======================
 
-Enable API-error logging in the extension configuration when diagnosing
-connection or generation problems. Entries are written through TYPO3's logging
+API-error logging is always enabled in this release. Entries are written through TYPO3's logging
 framework and can be reviewed in **System > Log**. The extension also displays
 recent entries in its Settings error-log panel, where they can be cleared after
 review.
