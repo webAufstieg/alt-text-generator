@@ -1,6 +1,6 @@
 # AutoAlt.ai for TYPO3
 
-Version **1.0.11** · Extension key `alt_text_generator` · GPL-2.0-or-later
+Version **1.0.12** · Extension key `alt_text_generator` · GPL-2.0-or-later
 
 Generate image alternative text, titles, descriptions, and SEO-friendly filenames
 through AutoAlt.ai from TYPO3's File Abstraction Layer (FAL). Editors can review
@@ -47,7 +47,7 @@ The privacy behavior suite uses mocked TYPO3 adapters, persistence, and HTTP.
 Install the public package from your TYPO3 project root:
 
 ```bash
-composer require autoaltai/alt-text-generator:^1.0.11
+composer require autoaltai/alt-text-generator:^1.0.12
 vendor/bin/typo3 extension:setup
 ```
 
@@ -61,7 +61,15 @@ into `typo3conf/ext/alt_text_generator/`, activate it in Extension Manager, and
 apply the schema. Do not copy the backup ZIP or development tools into that folder.
 The source archive uses the extension files at its root, not a nested project directory.
 
-## Updating to 1.0.11
+## Updating to 1.0.12
+
+Referenced images in multi-site installations now use the resolved site's source
+language and configured translation language IDs even when the system `pid` field
+is absent from TCA `columns`. Schema validation is cached per request, mapped
+connection and table; file permissions and language selection remain freshly
+checked. Single-site behaviour, shared-site conflict handling and unresolved-file
+fallbacks are unchanged. Collection records with `pid = 0` still do not infer a
+site through their parent record.
 
 There is no database schema migration for this update. Rebuild the TYPO3 service
 container and flush caches after replacing the source so new constructor

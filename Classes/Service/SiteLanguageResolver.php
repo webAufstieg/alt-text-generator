@@ -6,10 +6,13 @@ namespace AutoAltAi\AltTextGenerator\Service;
 
 use AutoAltAi\AltTextGenerator\Dto\SiteLanguageSelection;
 use AutoAltAi\AltTextGenerator\Dto\SiteLanguageTarget;
+use Doctrine\DBAL\Exception\InvalidFieldNameException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Exception\Site\SiteNotFoundException;
+use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -21,11 +24,16 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  */
 final readonly class SiteLanguageResolver
 {
+    /** @var \WeakMap<ServerRequestInterface, \WeakMap<Connection, array<string, bool>>> */
+    private \WeakMap $referenceSchemasByRequest;
+
     public function __construct(
         private SiteFinder $siteFinder,
         private ConnectionPool $connectionPool,
         private LoggerInterface $logger,
-    ) {}
+    ) {
+        $this->referenceSchemasByRequest = new \WeakMap();
+    }
 
     public function resolveForFile(int $fileUid): ?SiteLanguageSelection
     {
@@ -119,6 +127,9 @@ final readonly class SiteLanguageResolver
             ->fetchAllAssociative();
 
         $pageIds = [];
+        // Avoid repeated checks for this file's references, including contexts
+        // without an HTTP request. HTTP calls also share schema checks below.
+        $validReferenceTables = [];
         foreach ($references as $reference) {
             $table = (string)($reference['tablenames'] ?? '');
             $uid = (int)($reference['uid_foreign'] ?? 0);
@@ -130,25 +141,75 @@ final readonly class SiteLanguageResolver
                 continue;
             }
 
-            // Only accept a TCA-backed table with a pid column. This prevents
-            // a table name stored in a reference from becoming arbitrary SQL.
-            if (!isset($GLOBALS['TCA'][$table]['columns']['pid'])) {
+            try {
+                if (!array_key_exists($table, $validReferenceTables)) {
+                    $validReferenceTables[$table] = $this->referenceTableHasSystemColumns($table);
+                }
+                if (!$validReferenceTables[$table]) {
+                    continue;
+                }
+                $recordQueryBuilder = $this->connectionPool->getQueryBuilderForTable($table);
+                $pageId = $recordQueryBuilder
+                    ->select('pid')
+                    ->from($table)
+                    ->where($recordQueryBuilder->expr()->eq('uid', $recordQueryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
+                    ->setMaxResults(1)
+                    ->executeQuery()
+                    ->fetchOne();
+            } catch (TableNotFoundException|InvalidFieldNameException) {
+                // The schema may change between validation and lookup. Skip
+                // this table while continuing to resolve other valid references.
+                $validReferenceTables[$table] = false;
+                $this->logger->warning('AutoAlt.ai skipped a file reference because its table or system fields are unavailable.', [
+                    'fileUid' => $fileUid,
+                    'table' => $table,
+                    'recordUid' => $uid,
+                ]);
                 continue;
             }
-            $recordQueryBuilder = $this->connectionPool->getQueryBuilderForTable($table);
-            $pageId = $recordQueryBuilder
-                ->select('pid')
-                ->from($table)
-                ->where($recordQueryBuilder->expr()->eq('uid', $recordQueryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
-                ->setMaxResults(1)
-                ->executeQuery()
-                ->fetchOne();
             if ((int)$pageId > 0) {
                 $pageIds[] = (int)$pageId;
             }
         }
 
         return array_values(array_unique($pageIds));
+    }
+
+    private function referenceTableHasSystemColumns(string $table): bool
+    {
+        // TCA registration limits which tables a stored reference may query.
+        // uid and pid are system fields, not necessarily TCA columns, so
+        // validate them against the table's actual database connection.
+        if (!isset($GLOBALS['TCA'][$table])) {
+            return false;
+        }
+        $connection = $this->connectionPool->getConnectionForTable($table);
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        $connections = null;
+        $tables = [];
+        if ($request instanceof ServerRequestInterface) {
+            // Schema information has no user/file authorization decisions.
+            // Weak keys prevent retaining requests or mapped connections, and
+            // no result is reused by a different request or connection object.
+            $connections = $this->referenceSchemasByRequest[$request] ??= new \WeakMap();
+            $tables = $connections[$connection] ?? [];
+            if (array_key_exists($table, $tables)) {
+                return $tables[$table];
+            }
+        }
+
+        $schemaManager = $connection->createSchemaManager();
+        $valid = false;
+        if ($schemaManager->tableExists($table)) {
+            $columns = $schemaManager->listTableColumns($table);
+            $valid = isset($columns['uid'], $columns['pid']);
+        }
+        if ($connections !== null) {
+            $tables[$table] = $valid;
+            $connections[$connection] = $tables;
+        }
+
+        return $valid;
     }
 
     private function createSelection(Site $site): ?SiteLanguageSelection

@@ -8,6 +8,23 @@ Changelog
 See the root CHANGELOG.md for the maintained Markdown history. Earlier release
 notes are preserved below.
 
+1.0.12 — 10 December 2026
+-------------------------
+
+- Fixed site-language resolution for referenced images in multi-site installations
+  when TCA does not explicitly declare the system ``pid`` field.
+- Validate database ``uid``/``pid`` fields and safely skip unavailable reference
+  tables/fields. Corrected the Core ``SiteNotFoundException`` import so a page
+  without a configured site does not discard another valid reference.
+- Cache reference-table schemas per HTTP request, mapped connection and table,
+  including invalid schemas. New requests and CLI calls validate afresh; file
+  permissions, record lookups and language selections remain uncached.
+- Added language, shared-site, generation-workflow and cache-isolation tests.
+  Existing single-site and unresolved-file fallback behaviour is unchanged.
+  Parent traversal for collection records with ``pid = 0`` remains unsupported.
+- No database schema migration is required. Flush caches and rebuild the TYPO3
+  service container after updating.
+
 1.0.11 — 9 December 2026
 ------------------------
 
