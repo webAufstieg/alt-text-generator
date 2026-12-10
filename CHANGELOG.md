@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.12 — 2026-12-10
+
+- Fixed multi-site language resolution for files referenced by TCA-backed records
+  whose system `pid` field is not declared in TCA `columns`. Referenced files use
+  the resolved site's source language and configured translation language IDs.
+- Validate actual database `uid`/`pid` columns and skip unavailable reference
+  tables or fields without discarding other valid references. Corrected the Core
+  `SiteNotFoundException` import so out-of-site references are handled properly.
+- Cache valid and invalid reference-table schemas per HTTP request, mapped
+  connection and table; new requests and CLI calls validate afresh. File
+  permissions, record lookups and site-language selections remain uncached.
+- Added regression coverage for shared-site conflicts, configured language IDs,
+  generation entry points and schema-cache isolation. Existing single-site and
+  unresolved-file fallback behaviour is preserved; collection rows with `pid = 0`
+  still do not infer a site through their parent record.
+- No database schema migration is required. Flush TYPO3 caches and rebuild the
+  service container after updating.
+
 ## 1.0.11 — 2026-12-09
 
 - Restricted upload automation to authenticated backend requests with generation

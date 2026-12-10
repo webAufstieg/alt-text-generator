@@ -1,53 +1,44 @@
-# AutoAlt TYPO3 1.0.11 release preparation
+# AutoAlt TYPO3 1.0.12 release preparation
 
-This branch prepares the approved upload-security, file-permission and
-restricted-editor performance improvements for public version 1.0.11. See
-[CHANGELOG.md](CHANGELOG.md) for release notes. Version 1.0.10 was withdrawn
-and its release reference must not be reused for this source.
+Version 1.0.12 fixes site-language resolution for referenced files in multi-site
+installations and caches table-schema validation per HTTP request, mapped
+connection and table. See [CHANGELOG.md](CHANGELOG.md) for the release notes.
 
-The public repository uses a protected main branch. A maintainer must review and
-merge the synchronization PR before a public tag or GitHub release is created.
-Opening this PR does not publish a Composer or TER release.
-
-## Validation and packaging
-
-Release preparation checks on 9 December 2026 passed on PHP 8.3.36 with
-TYPO3 13.4.40 and 14.3.12: 103 unit tests / 5,630 assertions, 14 SQLite security
-integration tests / 120 assertions, and 76 privacy checks on each version.
-Composer validation and PHP/YAML lint passed. TYPO3 14 reports the existing
-website-domain lookup deprecation. Composer plugins were disabled in the
-isolated validation environment; these checks do not certify installer-plugin
-behavior or replace the completed development-site manual testing.
+## Validation and scope
 
 Run `composer test` with `pdo_sqlite` enabled on supported TYPO3 13.4 and 14.3.
-The suite includes unit, SQL security integration and mocked privacy checks.
-Review file-mount visibility, frontend/backend uploads, field/language
-permissions, live-workspace restrictions and normal generation on a development
-installation. Automated tests must not use real API credits.
+The suite covers ordinary and representative custom-table references, configured
+language IDs, shared-site conflicts, fallback behaviour, generation workflows
+and request-cache isolation. Provider, FAL and DataHandler boundaries are mocked;
+these checks do not replace a full site's manual validation. The original fix's
+German and English generation/history results were confirmed manually on TYPO3
+14.3.5; the later cache follow-up has automated coverage.
 
-After the maintainer merges the public PR, create an unused annotated `v1.0.11`
-tag from its public merge commit. Build the customer ZIP with `git archive`
-from that tag, with extension files at the archive root. Verify integrity,
-version, excluded development files and production-file equivalence with the
-approved source. Publish the ZIP and SHA-256 checksum in the public GitHub
-release, then verify Packagist resolution.
+The source schema check accepts registered TCA tables only, checks real uid/pid
+columns, keeps record values bound, and skips unavailable references safely.
+Only schema information is cached. File permissions, record lookups and language
+selection remain fresh. Unreferenced multi-site uploads keep their previous
+fallback; parent traversal for collection rows with pid 0 remains unsupported.
 
-The extension owner uploads the final public-tag ZIP through their TYPO3 TER
-account and verifies the listing separately. TER is not updated by GitHub or
-Composer publication.
+## Public publication
+
+A maintainer must review and merge the synchronization PR before a public tag
+or release is created. After the merge, create unused annotated tag `v1.0.12`
+from that public merge commit. Build the customer ZIP with `git archive` from
+the tag, with extension files at its root. Verify the version, archive integrity,
+SHA-256 checksum, development-file exclusions and production-file equivalence
+with the approved source. Publish the ZIP/checksum and verify Packagist indexes
+the public commit. A GitHub release does not upload an extension to TYPO3 TER;
+the extension owner uploads through their account and verifies TER separately.
 
 ## Upgrade
 
-No database schema migration is required. Rebuild the TYPO3 service container
-and flush caches so new constructor dependencies are loaded:
+No database schema migration is required. Rebuild the service container and
+flush TYPO3 caches after updating:
 
 ```bash
 vendor/bin/typo3 cache:flush
 vendor/bin/typo3 cache:warmup
 ```
 
-Automatic upload generation/renaming requires an authenticated backend request
-and suitable permissions; frontend and CLI uploads do not trigger it. Metadata
-generation/writes require the live workspace, permitted fields and target
-languages. History and statistics respect file mounts. Existing diagnostic
-consent and site-language selection remain unchanged.
+Version 1.0.10 remains withdrawn; do not reuse its tag or release reference.
