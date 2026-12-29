@@ -77,6 +77,7 @@ final readonly class BulkRenameController
         $moduleTemplate = $this->moduleTemplateFactory->create($request);
         $moduleTemplate->setTitle($languageService->sL(self::LLL . 'module.title'), $languageService->sL(self::LLL . 'module.rename.title'));
         $moduleTemplate->assignMultiple([
+            'folderRestrictionsActive' => ($configuration['generationFolderScope'] ?? 'all') !== 'all',
             'filter' => $filter,
             'result' => $result,
             'statistics' => $statistics,

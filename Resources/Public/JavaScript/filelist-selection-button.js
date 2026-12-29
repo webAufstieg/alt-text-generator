@@ -181,7 +181,9 @@ async function confirmAndRun(event) {
   }
 
   if (resolved.total === 0) {
-    Notification.warning('AutoAlt.ai', lang('filelist.selection.noImages', 'Select at least one image or folder. Other file types are skipped.'));
+    Notification.warning('AutoAlt.ai', resolved.folderRestrictionsActive
+      ? lang('folder.scope.notice', 'Folder restrictions are active. Only allowed images can be generated.')
+      : lang('filelist.selection.noImages', 'Select at least one image or folder. Other file types are skipped.'));
     return;
   }
 

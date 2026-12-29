@@ -67,9 +67,10 @@ function fixture(array $settings = [], array $legacy = []): object
     $urls = new UriBuilder();
     $pageRenderer = new PageRenderer();
     $diagnostics = new DiagnosticsController($templates, $urls, $forms, $support, $pageRenderer);
-    $settingsController = new SettingsController($templates, new PageRenderer(), $config, $urls, $api, new CreditSummaryService(), $logs, new KeywordValidationService(), new PermissionsService(), new LanguageServiceFactory(), $sync, $forms);
+    $resources = new \TYPO3\CMS\Core\Resource\ResourceFactory();
+    $settingsController = new SettingsController($templates, $pageRenderer, $config, $urls, $api, new CreditSummaryService(), $logs, new KeywordValidationService(), new PermissionsService(), new LanguageServiceFactory(), new \AutoAltAi\AltTextGenerator\Service\FolderRestrictionService($config, $resources, new \TYPO3\CMS\Core\Resource\StorageRepository()), $sync, $forms);
     $connect = new ConnectAjaxController($api, new CreditSummaryService(), $config, new PermissionsService(), new LanguageServiceFactory(), $sync);
-    return (object)compact('db', 'config', 'http', 'logs', 'logger', 'api', 'scanner', 'builder', 'sync', 'support', 'templates', 'forms', 'diagnostics', 'settingsController', 'connect', 'pageRenderer');
+    return (object)compact('db', 'config', 'http', 'logs', 'logger', 'api', 'scanner', 'builder', 'sync', 'support', 'templates', 'forms', 'diagnostics', 'settingsController', 'connect', 'pageRenderer', 'resources');
 }
 function confirmBody(array $review, string $action = 'confirm'): array
 {
@@ -189,6 +190,7 @@ check(!str_contains(json_encode([$f->logger->entries, $f->logs->entries]), 'secr
 $f = fixture(['apiKey' => 'secret', 'unknownSetting' => 'preserved']);
 $f->settingsController->handleRequest(new Request());
 check($f->http->requests === [] && !$f->config->isTelemetryEnabled(), 'opening backend settings sends no telemetry by default');
+check(in_array('@autoaltai/alt-text-generator/folder-restrictions.js', $f->pageRenderer->modules, true), 'settings loads folder controls independently through Core PageRenderer');
 check($f->settingsController->handleRequest(new Request('POST', ['settings' => ['telemetryEnabled' => '1']]))->getStatusCode() === 403 && !$f->config->isTelemetryEnabled(), 'settings consent requires valid CSRF');
 $settingsBody = ['formToken' => 'valid:autoaltSettings:save', 'settingsAction' => 'save', 'settings' => []];
 $f->settingsController->handleRequest(new Request('POST', $settingsBody));
@@ -239,5 +241,58 @@ check($f->http->requests[0]['options']['json'] === ['apiKey' => 'secret', 'websi
 $modules = require dirname(__DIR__, 2) . '/Configuration/Backend/Modules.php';
 $diagnosticRoute = $modules['media_autoalt_alt_text_generator_settings']['routes']['diagnostics'];
 check($diagnosticRoute['target'] === DiagnosticsController::class . '::handleRequest' && $diagnosticRoute['methods'] === ['GET', 'POST'], 'diagnostic route stays inside the protected backend settings module');
+
+
+// Folder policy settings exercise the actual controller POST/GET and persisted JSON adapter.
+$GLOBALS['BE_USER'] = new BackendUserAuthentication();
+$f = fixture(['apiKey' => 'secret', 'unknownSetting' => 'preserved']);
+$folderA = new \TYPO3\CMS\Core\Resource\Folder(new \TYPO3\CMS\Core\Resource\ResourceStorage(1), '/customer-a/');
+$folderB = new \TYPO3\CMS\Core\Resource\Folder(new \TYPO3\CMS\Core\Resource\ResourceStorage(2), '/photos/');
+$f->resources->folders = ['1:/customer-a/' => $folderA, '2:/photos/' => $folderB];
+$foldersBody = ['formToken' => 'valid:autoaltSettings:save', 'settings' => ['generationFolderScope' => 'selected', 'generationFolders' => ['1:/customer-a/', '2:/photos/'], 'generationFoldersRecursive' => '1']];
+$response = $f->settingsController->handleRequest(new Request('POST', $foldersBody));
+check($response->getStatusCode() === 303, 'administrator can save multiple FAL folders');
+$reloaded = new ConfigurationService(new ExtensionConfiguration(), new ConnectionPool($f->db));
+check($reloaded->get()['generationFolders'] === ['1:/customer-a/', '2:/photos/'] && $reloaded->get()['generationFolderScope'] === 'selected' && $reloaded->get()['generationFoldersRecursive'] === '1', 'folder selections and recursion persist across configuration instances');
+$f->settingsController->handleRequest(new Request());
+check($f->templates->values['generationFolders'] === ['1:/customer-a/', '2:/photos/'] && $f->templates->values['checked']['generationFoldersRecursive'] !== '', 'settings reload displays saved folders and recursive checkbox');
+check($f->http->requests === [] && $reloaded->getStored()['unknownSetting'] === 'preserved', 'folder settings preserve unrelated settings and do not trigger opted-out HTTP requests');
+$foldersBody['settings']['generationFoldersRecursive'] = '0';
+$f->settingsController->handleRequest(new Request('POST', $foldersBody));
+check($reloaded->get()['generationFoldersRecursive'] === '0', 'recursive option can be disabled and remains disabled after reload');
+$before = $f->config->getStored();
+$invalidCsrf = $foldersBody;
+$invalidCsrf['formToken'] = 'invalid';
+check($f->settingsController->handleRequest(new Request('POST', $invalidCsrf))->getStatusCode() === 403 && $f->config->getStored() === $before, 'folder changes require valid CSRF protection');
+$invalidValues = [
+    ['generationFolderScope' => 'invalid', 'generationFolders' => []],
+    ['generationFolderScope' => 'selected', 'generationFolders' => ['1:/missing/']],
+    ['generationFolderScope' => 'selected', 'generationFolders' => [['nested' => 'value']]],
+    ['generationFolderScope' => 'selected', 'generationFolders' => ['1:/a/../secret/']],
+    ['generationFolderScope' => 'selected', 'generationFolders' => array_fill(0, 101, '1:/customer-a/')],
+];
+foreach ($invalidValues as $invalid) {
+    $f->settingsController->handleRequest(new Request('POST', ['formToken' => 'valid:autoaltSettings:save', 'settings' => $invalid]));
+    check($f->config->getStored() === $before && $f->templates->values['validationResult']['state'] === 'warning', 'invalid folder submission does not modify persisted policy (scope=' . $invalid['generationFolderScope'] . ', entries=' . count($invalid['generationFolders']) . ')');
+}
+$f->resources->folders['1:/offline/'] = new \TYPO3\CMS\Core\Resource\Folder(new \TYPO3\CMS\Core\Resource\ResourceStorage(1, false), '/offline/');
+$f->resources->folders['1:/unreadable/'] = new \TYPO3\CMS\Core\Resource\Folder(new \TYPO3\CMS\Core\Resource\ResourceStorage(1, true, false), '/unreadable/');
+foreach (['1:/offline/', '1:/unreadable/'] as $invalid) {
+    $f->settingsController->handleRequest(new Request('POST', ['formToken' => 'valid:autoaltSettings:save', 'settings' => ['generationFolderScope' => 'selected', 'generationFolders' => [$invalid]]]));
+    check($f->config->getStored() === $before, 'offline or unreadable folder cannot be saved: ' . $invalid);
+}
+$GLOBALS['BE_USER'] = new BackendUserAuthentication(false);
+$GLOBALS['BE_USER']->tsConfig = ['tx_alttextgenerator.' => ['permissions.' => ['manageSettings' => '1']]];
+$f->settingsController->handleRequest(new Request('POST', ['formToken' => 'valid:autoaltSettings:save', 'settings' => ['generationFolderScope' => 'all', 'generationFolders' => [], 'generationFoldersRecursive' => '1']]));
+check($reloaded->get()['generationFolderScope'] === 'selected' && $reloaded->get()['generationFolders'] === $before['generationFolders'] && $reloaded->get()['generationFoldersRecursive'] === '0', 'crafted delegated settings cannot expand or erase installation folder policy');
+$f->settingsController->handleRequest(new Request());
+check(!$f->templates->values['canManageFolders'] && $f->templates->values['generationFolders'] === [] && $f->templates->values['settings']['generationFolders'] === [], 'delegated settings render no installation folder identifiers');
+$GLOBALS['BE_USER'] = new BackendUserAuthentication();
+$f->settingsController->handleRequest(new Request('POST', ['formToken' => 'valid:autoaltSettings:save', 'settings' => ['generationFolderScope' => 'selected', 'generationFolders' => []]]));
+check($reloaded->get()['generationFolderScope'] === 'selected' && $reloaded->get()['generationFolders'] === [], 'empty selected mode stays selected instead of reverting to all folders');
+$f->settingsController->handleRequest(new Request('POST', ['formToken' => 'valid:autoaltSettings:save', 'settings' => ['generationFolderScope' => 'all', 'generationFolders' => []]]));
+check($reloaded->get()['generationFolderScope'] === 'all', 'administrator can explicitly restore all-folders behavior');
+$payload = (new PluginDataSyncPayloadBuilder())->build($before, new ImageScanResult(1, 1, 0), 0, 'example.test', '13.4.40', '1.0.12');
+check(!str_contains(json_encode($payload), 'customer-a') && !str_contains(json_encode($payload), 'photos'), 'folder identifiers never enter telemetry/support payloads');
 
 echo PHP_EOL . $passed . ' privacy behavior checks passed. No real HTTP requests were made.' . PHP_EOL;

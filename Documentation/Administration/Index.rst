@@ -48,6 +48,25 @@ Recommended editor roles
 * **Administrator or trusted media lead:** ``manageSettings = 1`` and access
   to the AutoAlt.ai API configuration.
 
+Generation folder policy
+------------------------
+
+Only administrators can change the installation-wide folder restrictions.
+Granting ``manageSettings`` to a non-admin does not grant control over this
+policy. **All folders** is the default; administrators can restrict generation
+to multiple FAL folders, with or without their subfolders. The policy also
+applies when an administrator generates images.
+
+Before enabling upload automation, verify an allowed image and an excluded
+image using the intended editor role and file mounts. An empty selection in
+**Selected folders only** must block generation, including on upload. Excluded
+uploads must leave metadata unchanged and produce no generation API request
+or generation credit charge. See :ref:`configuration-folder-restrictions`.
+
+The feature adds service dependencies. After deploying the complete extension,
+rebuild the TYPO3 service container and flush caches; reload the backend to
+refresh JavaScript. No new database schema is required for folder restrictions.
+
 ..  _administration-api:
 
 API connection and credentials

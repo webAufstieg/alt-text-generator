@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Unit\Service;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Resource\File;
 
 final class FileGenerateRequestFactoryTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private FileGenerateRequestFactory $subject;
 
     protected function setUp(): void
     {
-        $this->subject = new FileGenerateRequestFactory();
+        $this->subject = new FileGenerateRequestFactory($this->folderPolicy());
     }
 
     public function testEmptyAllowedExtensionListAllowsAnyExtension(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Integration\Security;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\Controller\HistoryAjaxController;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
@@ -24,6 +25,9 @@ use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Resource\File;
+use TYPO3\CMS\Core\Resource\Folder;
+use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Resource\Index\MetaDataRepository;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Resource\ResourceStorage;
@@ -34,6 +38,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[PreserveGlobalState(false)]
 final class FileVisibilityTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private Connection $db;
     private ConnectionPool $pool;
     private ResourceFactory $resources;
@@ -46,7 +52,7 @@ final class FileVisibilityTest extends TestCase
         if (!extension_loaded('pdo_sqlite')) {
             self::markTestSkipped('Run the SecurityIntegration suite with pdo_sqlite enabled.');
         }
-        foreach (['BE_USER', 'TCA', 'TYPO3_CONF_VARS'] as $name) {
+        foreach (['BE_USER', 'TCA', 'TYPO3_CONF_VARS', 'TYPO3_REQUEST'] as $name) {
             $this->globals[$name] = [array_key_exists($name, $GLOBALS), $GLOBALS[$name] ?? null];
         }
         $GLOBALS['TCA'] = [];
@@ -61,6 +67,7 @@ final class FileVisibilityTest extends TestCase
             GeneralUtility::setContainer($container);
         }
         $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true, 'wrapperClass' => Connection::class]);
+        $this->db->getNativeConnection()->sqliteCreateFunction('CHAR_LENGTH', static fn(?string $s): int => mb_strlen((string)$s));
         $this->db->executeStatement('CREATE TABLE sys_file (uid INTEGER PRIMARY KEY, storage INTEGER, identifier TEXT, name TEXT, extension TEXT, type INTEGER, missing INTEGER, mime_type TEXT, size INTEGER)');
         $this->db->executeStatement('CREATE TABLE sys_file_metadata (uid INTEGER PRIMARY KEY, file INTEGER, sys_language_uid INTEGER, alternative TEXT, title TEXT, description TEXT, width INTEGER, height INTEGER, l10n_parent INTEGER, t3ver_wsid INTEGER DEFAULT 0, t3ver_oid INTEGER DEFAULT 0)');
         $this->db->executeStatement('CREATE TABLE sys_file_reference (uid INTEGER, uid_local INTEGER, deleted INTEGER)');
@@ -82,6 +89,10 @@ final class FileVisibilityTest extends TestCase
         $this->user->method('isAdmin')->willReturn(false);
         $GLOBALS['BE_USER'] = $this->user;
         $storage = $this->createMock(ResourceStorage::class);
+        $storage->method('getUid')->willReturn(1);
+        $storage->method('isOnline')->willReturn(true);
+        $storage->method('hasFolder')->willReturn(true);
+        $storage->method('usesCaseSensitiveIdentifiers')->willReturn(true);
         $storage->method('checkFileActionPermission')->willReturnCallback(static fn(string $action, File $file): bool => $file->getUid() !== 2);
         $files = [];
         foreach ([1, 2, 3] as $uid) {
@@ -89,11 +100,79 @@ final class FileVisibilityTest extends TestCase
             $file->method('getUid')->willReturn($uid);
             $file->method('getName')->willReturn('image-' . $uid . '.jpg');
             $file->method('getStorage')->willReturn($storage);
+            $file->method('getIdentifier')->willReturnCallback(fn(): string => (string)$this->db->fetchOne('SELECT identifier FROM sys_file WHERE uid = ?', [$uid]));
             $files[$uid] = $file;
         }
         $this->resources = $this->createMock(ResourceFactory::class);
         $this->resources->method('getFileObject')->willReturnCallback(static fn(int $uid): File => $files[$uid] ?? throw new \RuntimeException('Missing file'));
+        $this->resources->method('getFolderObjectFromCombinedIdentifier')->willReturnCallback(function (string $combined) use ($storage): Folder {
+            $folder = $this->createStub(Folder::class);
+            $folder->method('getIdentifier')->willReturn(explode(':', $combined, 2)[1]);
+            $folder->method('getCombinedIdentifier')->willReturn($combined);
+            $folder->method('getStorage')->willReturn($storage);
+            return $folder;
+        });
         $this->access = new FileAccessService($this->resources);
+    }
+
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('folderScopeVisibility')]
+    public function testFolderScopeKeepsStatisticsExplicitSelectionsAndPaginationConsistent(bool $admin, bool $recursive, int $expected): void
+    {
+        $user = $this->createStub(BackendUserAuthentication::class);
+        $user->user = ['uid' => 9];
+        $user->method('isAdmin')->willReturn($admin);
+        $GLOBALS['BE_USER'] = $user;
+        $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest())->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
+        foreach ([1 => '/a/one.jpg', 2 => '/a/nested/two.jpg', 3 => '/ab/three.jpg'] as $uid => $path) {
+            $this->db->executeStatement('UPDATE sys_file SET identifier = ? WHERE uid = ?', [$path, $uid]);
+        }
+        $policy = $this->folderPolicy(['generationFolderScope' => 'selected', 'generationFolders' => ['1:/a/'], 'generationFoldersRecursive' => $recursive], $this->resources);
+        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory($policy), $this->access, $policy);
+        self::assertSame($expected, $scanner->scan('jpg')->totalImages);
+        self::assertSame($expected, $scanner->countEligible('jpg', ImageScannerService::MODE_MISSING));
+        self::assertCount($expected, $scanner->findEligibleImages('jpg', ImageScannerService::MODE_MISSING));
+        self::assertCount($expected, $scanner->findByFileUids([1, 2, 3], $user));
+        $history = new HistoryService($this->pool, $this->access, $policy);
+        self::assertSame($expected, $history->countSuccessfullyProcessedFileUids());
+        // Restrict processing, not the historical audit trail.
+        self::assertSame($admin ? 5 : 2, $history->findEntries()->total);
+        $rename = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access, $policy, 1);
+        $filter = ['tab' => 'all', 'search' => '', 'referencedOnly' => false, 'skipProcessed' => false, 'page' => 1, 'limit' => 1];
+        $page = $rename->find($filter, 'jpg', $user);
+        self::assertSame($expected, $page['total']);
+        self::assertCount(1, $page['items']);
+        $ids = [$page['items'][0]['uid']];
+        $filter['page'] = 2;
+        $second = $rename->find($filter, 'jpg', $user);
+        self::assertSame($expected, $second['total']);
+        self::assertCount(max(0, $expected - 1), $second['items']);
+        foreach ($second['items'] as $item) { $ids[] = $item['uid']; }
+        sort($ids);
+        self::assertSame($expected === 2 ? [1, 2] : [1], $ids);
+        $stats = $rename->getStatistics('jpg', $user);
+        self::assertSame($expected, $stats['total']);
+        self::assertSame($expected, $stats['renamed']);
+        self::assertSame($admin ? 5 : 2, $stats['history']);
+    }
+
+    public static function folderScopeVisibility(): iterable
+    {
+        yield 'admin recursive' => [true, true, 2];
+        yield 'admin direct only' => [true, false, 1];
+        yield 'restricted editor recursive' => [false, true, 1];
+        yield 'restricted editor direct only' => [false, false, 1];
+    }
+
+    public function testEmptyScopeHasNoCandidatesOrProcessedTotalsButPreservesHistory(): void
+    {
+        $policy = $this->folderPolicy(['generationFolderScope' => 'selected', 'generationFolders' => []], $this->resources);
+        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory($policy), $this->access, $policy);
+        self::assertSame(0, $scanner->scan('jpg')->totalImages);
+        self::assertSame([], $scanner->findByFileUids([1, 2, 3], $this->user));
+        $history = new HistoryService($this->pool, $this->access, $policy);
+        self::assertSame(0, $history->countSuccessfullyProcessedFileUids());
+        self::assertSame(2, $history->findEntries()->total);
     }
 
     private function seed(string $table, array $row): void
@@ -111,7 +190,7 @@ final class FileVisibilityTest extends TestCase
 
     public function testGenerationHistoryCountsFiltersAndPaginationExcludeForeignAndMissingFiles(): void
     {
-        $history = new HistoryService($this->pool, $this->access);
+        $history = new HistoryService($this->pool, $this->access, $this->folderPolicy());
         $page = $history->findEntries(page: 1, perPage: 1);
         self::assertSame(2, $page->total);
         self::assertSame(1, $page->successCount);
@@ -129,7 +208,7 @@ final class FileVisibilityTest extends TestCase
 
     public function testRenameHistoryAndStatisticsUseTheSameReadableFiles(): void
     {
-        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access);
+        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access, $this->folderPolicy());
         $filter = ['tab' => 'history', 'page' => 1, 'limit' => 1, 'search' => '', 'skipProcessed' => false, 'referencedOnly' => false];
         $page = $query->find($filter, 'jpg', $this->user);
         self::assertSame(2, $page['total']);
@@ -147,7 +226,7 @@ final class FileVisibilityTest extends TestCase
     {
         // SQLite does not define this MySQL-compatible helper used by the scanner.
         $this->db->getNativeConnection()->sqliteCreateFunction('CHAR_LENGTH', static fn(string $s): int => mb_strlen($s));
-        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory(), $this->access);
+        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory($this->folderPolicy()), $this->access, $this->folderPolicy());
         $result = $scanner->scan('jpg');
         self::assertSame(2, $result->totalImages);
         self::assertSame(2, $result->missingAltText);
@@ -157,7 +236,7 @@ final class FileVisibilityTest extends TestCase
     public function testNoBackendUserSeesNoHistoryOrCounts(): void
     {
         unset($GLOBALS['BE_USER']);
-        $history = new HistoryService($this->pool, $this->access);
+        $history = new HistoryService($this->pool, $this->access, $this->folderPolicy());
         self::assertSame(0, $history->findEntries()->total);
         self::assertSame([], $history->getDistinctLanguages());
         self::assertSame(0, $history->countSuccessfullyProcessedFileUids());
@@ -201,7 +280,7 @@ final class FileVisibilityTest extends TestCase
         $languages = $this->createMock(\TYPO3\CMS\Core\Localization\LanguageServiceFactory::class);
         $languages->method('createFromUserPreferences')->willReturn($language);
         $controller = new HistoryAjaxController(
-            new HistoryService($this->pool, $this->access),
+            new HistoryService($this->pool, $this->access, $this->folderPolicy()),
             $this->access,
             new MetadataWriterService($this->pool, $repository, new MetadataPermissionService($this->access)),
             new PermissionsService(),

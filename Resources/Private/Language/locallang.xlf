@@ -1355,6 +1355,48 @@ Failed: %d
             <trans-unit id="error.log.bulk" resname="error.log.bulk"><source>Bulk generation failed for "%s": %s</source></trans-unit>
             <trans-unit id="error.log.translation" resname="error.log.translation"><source>ALT translation failed for language %s: %s</source></trans-unit>
             <trans-unit id="error.log.email" resname="error.log.email"><source>Could not send bulk completion notification email: %s</source></trans-unit>
+            <trans-unit id="settings.folders.title">
+                <source>Folder Restrictions</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.help">
+                <source>Limit AI generation to selected folders. TYPO3 file permissions still apply.</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.scope">
+                <source>Generation scope</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.all">
+                <source>All folders</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.selected">
+                <source>Selected folders only</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.select">
+                <source>Select folders</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.remove">
+                <source>Remove</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.recursive">
+                <source>Include subfolders recursively</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.empty">
+                <source>No folders selected: generation will be blocked when these settings are saved.</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.savedNotice">
+                <source>Save settings to apply these folders.</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.invalid">
+                <source>Select up to 100 valid, readable folders. Unavailable selections must be removed before saving.</source>
+            </trans-unit>
+            <trans-unit id="settings.folders.adminOnly">
+                <source>Only administrators can change the installation-wide folder restrictions.</source>
+            </trans-unit>
+            <trans-unit id="error.folder.excluded">
+                <source>This image is excluded by the AutoAlt folder restrictions.</source>
+            </trans-unit>
+            <trans-unit id="folder.scope.notice">
+                <source>Folder restrictions are active. Counts and generation include only allowed images. An empty or unavailable selection allows no images.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

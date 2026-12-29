@@ -73,6 +73,15 @@ An optional, disabled-by-default upload setting can also generate an
 SEO-friendly filename. TYPO3 FAL performs the physical rename and keeps file
 references connected.
 
+Folder restrictions
+-------------------
+
+Administrators can limit generation to multiple FAL folders and optionally
+their subfolders. **All folders** preserves the default behaviour. Excluded
+files do not trigger generation, and **Selected folders only** with no valid
+folders blocks generation. TYPO3 file permissions remain required. See
+:ref:`configuration-folder-restrictions`.
+
 Bulk Rename Images
 ------------------
 
@@ -91,7 +100,8 @@ module.
 Requirements
 ============
 
-* TYPO3 13.0.0 through 14.3.99
+* TYPO3 13.4 LTS or later, within ``>=13.4 <14.4``
+  (Extension Manager: 13.4.0 through 14.3.99)
 * PHP 8.2 or later
 * Composer-based TYPO3 installation
 * An AutoAlt.ai account and a valid API key, or access to email registration

@@ -15,11 +15,14 @@ final readonly class ConfigurationService
     private const TABLE = 'tx_alttextgenerator_configuration';
     private const SINGLETON_UID = 1;
 
-    /** @var array<string, string> */
+    /** @var array<string, mixed> */
     private const DEFAULT_CONFIGURATION = [
         'apiKey' => '',
         'telemetryEnabled' => '0',
         'enabled' => '1',
+        'generationFolderScope' => 'all',
+        'generationFolders' => [],
+        'generationFoldersRecursive' => '1',
         'writingStyle' => '',
         'altTextMinLength' => '100',
         'altTextMaxLength' => '150',
@@ -60,7 +63,7 @@ final readonly class ConfigurationService
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     public function getDefaultConfiguration(): array
     {
@@ -100,7 +103,7 @@ final readonly class ConfigurationService
      */
     public function set(array $configuration): void
     {
-        $configuration = $this->removeObsoleteConfiguration($configuration);
+        $configuration = FolderRestrictionService::normalize($this->removeObsoleteConfiguration($configuration));
         $configuration['telemetryEnabled'] = self::isExplicitConsent($configuration['telemetryEnabled'] ?? null) ? '1' : '0';
 
         try {
@@ -154,7 +157,7 @@ final readonly class ConfigurationService
      */
     private function withFixedDefaults(array $configuration): array
     {
-        $configuration = $this->removeObsoleteConfiguration($configuration);
+        $configuration = FolderRestrictionService::normalize($this->removeObsoleteConfiguration($configuration));
         $configuration['telemetryEnabled'] = self::isExplicitConsent($configuration['telemetryEnabled'] ?? null) ? '1' : '0';
         $configuration['requestTimeout'] = '30';
         $configuration['logApiErrors'] = '1';

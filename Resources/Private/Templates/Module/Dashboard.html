@@ -5,6 +5,9 @@
         <a class="autoalt-primary-nav__item autoalt-primary-nav__item--history" href="{historyUrl}"><span class="autoalt-primary-nav__icon" aria-hidden="true">&#8634;</span><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:nav.history"/></a>
         <a class="autoalt-primary-nav__item autoalt-primary-nav__item--settings" href="{settingsUrl}"><span class="autoalt-primary-nav__icon" aria-hidden="true">&#9881;</span><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:nav.settings"/></a>
     </nav>
+    <f:if condition="{folderRestrictionsActive}">
+        <div class="alert alert-info" role="status"><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:folder.scope.notice"/></div>
+    </f:if>
 
     <header class="autoalt-page-hero">
         <div>

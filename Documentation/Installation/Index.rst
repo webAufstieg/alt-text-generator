@@ -8,6 +8,16 @@ Installation
 This chapter is for TYPO3 administrators. Editors can start at
 :doc:`/Usage/Index` once the extension is installed and connected.
 
+Compatibility for 1.1.0
+======================
+
+Version 1.1.0 requires TYPO3 ``>=13.4 <14.4``
+(Extension Manager: 13.4.0 through 14.3.99), starting with TYPO3 13.4 LTS.
+Installations on TYPO3 13.0–13.3 must stay on the previous extension release
+until TYPO3 is upgraded. This does not certify the previous release on every
+older TYPO3 version. PHP remains ``^8.2``; also satisfy the PHP requirements
+of your installed TYPO3 version.
+
 Install with Composer
 =====================
 
@@ -15,7 +25,7 @@ Install the public Composer package from the TYPO3 project root:
 
 ..  code-block:: bash
 
-    composer require autoaltai/alt-text-generator:1.0.12
+    composer require autoaltai/alt-text-generator:^1.1
 
 Composer installs the package and publishes its TYPO3 public assets. If the
 extension is not activated automatically, activate all newly installed

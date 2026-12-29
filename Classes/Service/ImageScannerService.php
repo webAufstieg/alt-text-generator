@@ -29,6 +29,7 @@ final readonly class ImageScannerService
         private ResourceFactory $resourceFactory,
         private FileGenerateRequestFactory $generateRequestFactory,
         private FileAccessService $fileAccessService,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     /**
@@ -60,8 +61,14 @@ final readonly class ImageScannerService
             }
             ++$examined;
             $uid = (int)$uid;
-            if ($uid > 0 && ($backendUser === null || $this->fileAccessService->canGenerateForFileUid($backendUser, $uid))) {
-                $uids[$uid] = true;
+            try {
+                if ($uid > 0 && $this->folderRestrictionService->isAllowed($this->resourceFactory->getFileObject($uid))
+                    && ($backendUser === null || $this->fileAccessService->canGenerateForFileUid($backendUser, $uid))
+                ) {
+                    $uids[$uid] = true;
+                }
+            } catch (\Throwable) {
+                continue;
             }
         }
         $queue = new \SplQueue();
@@ -86,7 +93,9 @@ final readonly class ImageScannerService
                 continue;
             }
             $visited[$key] = true;
-            if ($backendUser !== null && !$this->fileAccessService->canReadFolder($backendUser, $folder)) {
+            if (!$this->folderRestrictionService->mayTraverse($folder)
+                || ($backendUser !== null && !$this->fileAccessService->canReadFolder($backendUser, $folder))
+            ) {
                 continue;
             }
             $offset = 0;
@@ -96,6 +105,7 @@ final readonly class ImageScannerService
                 foreach ($files as $file) {
                     ++$examined;
                     if ($this->generateRequestFactory->isGenerableImage($file)
+                        && $this->folderRestrictionService->isAllowed($file)
                         && ($backendUser === null || $this->fileAccessService->canGenerateForFile($backendUser, $file))
                     ) {
                         $uids[$file->getUid()] = true;
@@ -204,6 +214,7 @@ final readonly class ImageScannerService
                 )
             );
 
+        $this->folderRestrictionService->restrictQuery($queryBuilder, 'sf.storage', 'sf.identifier');
         $rows = $queryBuilder
             ->select('sf.uid', 'sf.storage', 'sf.identifier', 'sf.name', 'sf.mime_type', 'sf.size')
             ->addSelectLiteral(
@@ -354,6 +365,7 @@ final readonly class ImageScannerService
             $queryBuilder->andWhere($this->buildShortAltTextConstraint($queryBuilder, $shortAltTextLength));
         }
 
+        $this->folderRestrictionService->restrictQuery($queryBuilder, 'sf.storage', 'sf.identifier');
         $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'sf.uid');
         return $queryBuilder;
     }

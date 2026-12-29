@@ -17,6 +17,8 @@ final readonly class FileGenerateRequestFactory
      */
     public const FALLBACK_LANGUAGE = 'en';
 
+    public function __construct(private FolderRestrictionService $folderRestrictionService) {}
+
     /**
      * @param array<string, mixed> $configuration
      */
@@ -32,6 +34,7 @@ final readonly class FileGenerateRequestFactory
         ?bool $generateAltTextOverride = null,
         ?bool $renameFileOverride = null,
     ): GenerateAltTextRequest {
+        $this->folderRestrictionService->assertAllowed($file);
         $usePublicUrl = $this->isEnabled($configuration['usePublicImageUrls'] ?? false);
         $publicUrl = $usePublicUrl ? (string)($file->getPublicUrl() ?? '') : '';
 

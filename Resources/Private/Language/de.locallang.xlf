@@ -2265,6 +2265,62 @@ Fehlgeschlagen: %d
                 <source>Could not send bulk completion notification email: %s</source>
                 <target>E-Mail-Benachrichtigung zum Stapelabschluss konnte nicht gesendet werden: %s</target>
             </trans-unit>
+            <trans-unit id="settings.folders.title">
+                <source>Folder Restrictions</source>
+                <target>Ordnereinschränkungen</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.help">
+                <source>Limit AI generation to selected folders. TYPO3 file permissions still apply.</source>
+                <target>KI-Generierung auf ausgewählte Ordner begrenzen. TYPO3-Dateiberechtigungen gelten weiterhin.</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.scope">
+                <source>Generation scope</source>
+                <target>Generierungsbereich</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.all">
+                <source>All folders</source>
+                <target>Alle Ordner</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.selected">
+                <source>Selected folders only</source>
+                <target>Nur ausgewählte Ordner</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.select">
+                <source>Select folders</source>
+                <target>Ordner auswählen</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.remove">
+                <source>Remove</source>
+                <target>Entfernen</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.recursive">
+                <source>Include subfolders recursively</source>
+                <target>Unterordner rekursiv einbeziehen</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.empty">
+                <source>No folders selected: generation will be blocked when these settings are saved.</source>
+                <target>Keine Ordner ausgewählt: Nach dem Speichern wird die Generierung blockiert.</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.savedNotice">
+                <source>Save settings to apply these folders.</source>
+                <target>Einstellungen speichern, um diese Ordner anzuwenden.</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.invalid">
+                <source>Select up to 100 valid, readable folders. Unavailable selections must be removed before saving.</source>
+                <target>Wählen Sie bis zu 100 gültige, lesbare Ordner aus. Nicht verfügbare Einträge müssen vor dem Speichern entfernt werden.</target>
+            </trans-unit>
+            <trans-unit id="settings.folders.adminOnly">
+                <source>Only administrators can change the installation-wide folder restrictions.</source>
+                <target>Nur Administratoren können die installationsweiten Ordnereinschränkungen ändern.</target>
+            </trans-unit>
+            <trans-unit id="error.folder.excluded">
+                <source>This image is excluded by the AutoAlt folder restrictions.</source>
+                <target>Dieses Bild ist durch die AutoAlt-Ordnereinschränkungen ausgeschlossen.</target>
+            </trans-unit>
+            <trans-unit id="folder.scope.notice">
+                <source>Folder restrictions are active. Counts and generation include only allowed images. An empty or unavailable selection allows no images.</source>
+                <target>Ordnereinschränkungen sind aktiv. Zählungen und Generierung berücksichtigen nur erlaubte Bilder. Ohne gültige Auswahl sind keine Bilder erlaubt.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

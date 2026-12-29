@@ -8,6 +8,7 @@ use AutoAltAi\AltTextGenerator\Localization\BackendMessageLocalizer;
 
 use AutoAltAi\AltTextGenerator\Service\AutoAltApiService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
+use AutoAltAi\AltTextGenerator\Service\FolderRestrictionService;
 use AutoAltAi\AltTextGenerator\Service\CreditSummaryService;
 use AutoAltAi\AltTextGenerator\Service\ErrorLogService;
 use AutoAltAi\AltTextGenerator\Service\KeywordValidationService;
@@ -97,9 +98,8 @@ final readonly class SettingsController
         private KeywordValidationService $keywordValidationService,
         private PermissionsService $permissionsService,
         private LanguageServiceFactory $languageServiceFactory,
-        // Keep this optional and last: installations may temporarily use a
-        // warmed TYPO3 route/controller definition with the previous
-        // constructor argument order.
+        private FolderRestrictionService $folderRestrictionService,
+        // Rebuild the TYPO3 service container after updating this extension.
         private ?PluginDataSyncService $pluginDataSyncService = null,
         private ?FormProtectionFactory $formProtectionFactory = null,
     ) {}
@@ -108,6 +108,8 @@ final readonly class SettingsController
     {
         $this->pageRenderer->addCssFile('EXT:alt_text_generator/Resources/Public/Css/backend-module.css');
         $this->pageRenderer->addInlineLanguageLabelFile('EXT:alt_text_generator/Resources/Private/Language/locallang.xlf');
+        // Load independently of the general settings bundle (also on TYPO3 13).
+        $this->pageRenderer->loadJavaScriptModule('@autoaltai/alt-text-generator/folder-restrictions.js');
 
         $languageService = $this->languageServiceFactory->createFromUserPreferences($this->getBackendUser());
         $storedConfiguration = $this->configurationService->getStored();
@@ -134,12 +136,20 @@ final readonly class SettingsController
         }
 
         if ($request->getMethod() === 'POST' && $canManageSettings) {
-            $submittedConfiguration = $this->buildConfigurationFromRequest($request, $storedConfiguration);
+            $folderValidationError = false;
+            try {
+                $submittedConfiguration = $this->buildConfigurationFromRequest($request, $storedConfiguration);
+            } catch (\InvalidArgumentException) {
+                $submittedConfiguration = $this->normalizeConfiguration($storedConfiguration);
+                $folderValidationError = true;
+            }
             $keywordValidationError = $this->keywordValidationService->validate(
                 (string)$submittedConfiguration['seoKeywords'],
                 (string)$submittedConfiguration['negativeKeywords']
             );
-            if ($keywordValidationError !== null) {
+            if ($folderValidationError) {
+                $validationResult = ['state' => 'warning', 'message' => $languageService->sL(self::LLL . 'settings.folders.invalid')];
+            } elseif ($keywordValidationError !== null) {
                 $validationResult = [
                     'state' => 'warning',
                     'message' => vsprintf(
@@ -159,6 +169,7 @@ final readonly class SettingsController
                 $currentConfiguration = $submittedConfiguration;
             } else {
                 $this->configurationService->set($submittedConfiguration);
+                $this->folderRestrictionService->reset();
                 $this->synchronizePluginData($this->resolveWebsiteDomain($request));
 
                 return new RedirectResponse(
@@ -178,6 +189,9 @@ final readonly class SettingsController
         $settings = $this->normalizeConfiguration($currentConfiguration);
         $settingsForTemplate = $settings;
         unset($settingsForTemplate['apiKey']);
+        if (!$this->getBackendUser()->isAdmin()) {
+            $settingsForTemplate['generationFolders'] = [];
+        }
         $connectionState = $this->buildConnectionState($languageService, $settings, $validationResult);
         $writingStyleOptions = $this->buildWritingStyleOptions($languageService, (string)$settings['writingStyle']);
         $recentErrorLogs = $this->buildRecentErrorLogs($languageService);
@@ -198,6 +212,10 @@ final readonly class SettingsController
             'connectSendOtpAjaxUrl' => (string)$this->uriBuilder->buildUriFromRoute('ajax_alt_text_generator_connect_send_otp'),
             'connectVerifyOtpAjaxUrl' => (string)$this->uriBuilder->buildUriFromRoute('ajax_alt_text_generator_connect_verify_otp'),
             'canSave' => $canManageSettings,
+            'canManageFolders' => $canManageSettings && $this->getBackendUser()->isAdmin(),
+            'folderBrowserUrl' => (string)$this->uriBuilder->buildUriFromRoute('wizard_element_browser', ['mode' => 'folder', 'bparams' => 'autoalt-generation-folders||||']),
+            'folderScopeOptions' => $this->buildOptions(['all' => $languageService->sL(self::LLL . 'settings.folders.all'), 'selected' => $languageService->sL(self::LLL . 'settings.folders.selected')], $settings['generationFolderScope']),
+            'generationFolders' => $this->getBackendUser()->isAdmin() ? $settings['generationFolders'] : [],
             'canManageDiagnostics' => $this->getBackendUser()->isAdmin(),
             'diagnosticsUrl' => (string)$this->uriBuilder->buildUriFromRoute('media_autoalt_alt_text_generator_settings.diagnostics'),
             'formToken' => $formProtection->generateToken('autoaltSettings', 'save'),
@@ -341,7 +359,7 @@ final readonly class SettingsController
      */
     private function normalizeConfiguration(array $configuration): array
     {
-        $settings = array_replace($this->configurationService->getDefaultConfiguration(), $configuration);
+        $settings = FolderRestrictionService::normalize(array_replace($this->configurationService->getDefaultConfiguration(), $configuration));
         $settings['writingStyle'] = $this->normalizeWritingStyle($settings['writingStyle'] ?? '');
         $settings['telemetryEnabled'] = ConfigurationService::isExplicitConsent($settings['telemetryEnabled'] ?? null);
 
@@ -370,6 +388,16 @@ final readonly class SettingsController
         $settings['telemetryEnabled'] = ($this->getBackendUser()->isAdmin()
             ? ConfigurationService::isExplicitConsent($submitted['telemetryEnabled'] ?? null)
             : $settings['telemetryEnabled']) ? '1' : '0';
+        // Folder policy is installation-wide: delegated settings editors cannot expand it.
+        if ($this->getBackendUser()->isAdmin()) {
+            $mode = $submitted['generationFolderScope'] ?? $settings['generationFolderScope'];
+            if (!in_array($mode, ['all', 'selected'], true)) {
+                throw new \InvalidArgumentException('Invalid folder scope.');
+            }
+            $settings['generationFolderScope'] = $mode;
+            $settings['generationFolders'] = $this->folderRestrictionService->validateSelection($submitted['generationFolders'] ?? []);
+            $settings['generationFoldersRecursive'] = $this->isEnabled($submitted['generationFoldersRecursive'] ?? false) ? '1' : '0';
+        }
         $settings['enabled'] = $this->isEnabled($submitted['enabled'] ?? false) ? '1' : '0';
         $settings['writingStyle'] = $this->normalizeWritingStyle($submitted['writingStyle'] ?? $settings['writingStyle']);
         $settings['altTextMinLength'] = (string)$this->clampInteger($submitted['altTextMinLength'] ?? $settings['altTextMinLength'], 0, 250);
@@ -493,6 +521,7 @@ final readonly class SettingsController
     private function buildCheckedAttributes(array $settings): array
     {
         $attributes = [];
+        $attributes['generationFoldersRecursive'] = ($settings['generationFoldersRecursive'] ?? '1') === '1' ? ' checked="checked"' : '';
         $attributes['telemetryEnabled'] = ConfigurationService::isExplicitConsent($settings['telemetryEnabled'] ?? null) ? ' checked="checked"' : '';
         foreach (['enabled', 'autoGenerateOnUpload', 'autoRenameOnUpload', 'overwriteExistingAltText', 'usePublicImageUrls', 'logApiErrors', 'notifyOnBulkComplete', 'ignoreMissingImages', 'generateTitle', 'generateDescription'] as $key) {
             $attributes[$key] = $this->isEnabled($settings[$key] ?? false) ? ' checked="checked"' : '';

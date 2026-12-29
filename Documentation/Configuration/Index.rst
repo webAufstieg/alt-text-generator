@@ -104,6 +104,60 @@ Enter a comma-separated list such as:
 Only listed file extensions are eligible for generation. Use this setting to
 avoid processing formats your editorial workflow does not use.
 
+..  _configuration-folder-restrictions:
+
+Folder restrictions
+-------------------
+
+An administrator can configure folder restrictions under
+**Settings > Automation > Folder Restrictions**. The policy applies to the
+whole installation, including administrators. Delegated settings editors
+cannot view or change the selected folder identifiers.
+
+#. Choose **All folders** (the default) or **Selected folders only**.
+#. In selected mode, click **Select folders** to open TYPO3's folder browser.
+   Add one or more folders, up to 100. Repeat the selection to add folders
+   from other FAL storages as needed; use **Remove** to delete a selection.
+#. Choose **Include subfolders recursively**. Enabled includes all descendants;
+   disabled includes only files directly inside each selected folder.
+#. Save settings and reload the page to confirm the saved selection.
+
+Folders are stored as FAL storage/folder identifiers, for example
+``1:/campaign/``. Do not enter physical server paths. Storage identity and
+folder boundaries matter: selecting ``1:/customer-a/`` does not allow
+``1:/customer-ab/`` or the same path in a different storage.
+
+**All folders** preserves existing behaviour. Selecting folders never grants
+additional TYPO3 permissions: editors still need their file mounts, generation
+permissions and metadata access.
+
+With **Selected folders only** and no valid, available folders, generation is
+blocked. An invalid or unreadable folder submitted through Settings is rejected
+without saving the change. If a saved folder is later removed or its storage
+becomes unavailable, it grants no generation access; other valid selections
+continue to apply.
+
+The restrictions apply to:
+
+* dashboard image statistics and eligible bulk image counts;
+* bulk and Filelist generation, including folder selections;
+* single-image generation and history regeneration/retry;
+* automatic metadata and AI filename generation on backend upload; and
+* AI filename generation and generated-metadata translations.
+
+Excluded images do not trigger generation or translation API calls and consume
+no generation credits. Opening Settings may still retrieve account or credit
+information; those requests are separate from image generation.
+
+Existing metadata and history are retained. History visibility still follows
+TYPO3 permissions, while retry checks the file's current folder. Manual metadata
+editing, manual renaming and supported rename undo are unaffected by this policy.
+The selected folder identifiers are excluded from diagnostic reports.
+
+Settings use the existing configuration storage. No new database table or API
+change is needed. Rebuild the TYPO3 service container and flush caches after
+deploying this feature so that the new dependencies and JavaScript are loaded.
+
 Generation defaults
 ===================
 
