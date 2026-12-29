@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0 — 2026-12-29
+
+- Raised the minimum TYPO3 version to 13.4 LTS; supported range is
+  `>=13.4 <14.4` (Extension Manager: 13.4.0–14.3.99). TYPO3 13.0–13.3
+  installations must stay on the previous extension release.
+
+- Added administrator-controlled Folder Restrictions under Settings > Automation,
+  with multiple FAL folder selections and optional recursive subfolders.
+  All folders remains the default for new and existing installations.
+- Applied the policy to dashboard statistics, eligible bulk/Filelist selections,
+  single-image generation, backend upload automation, history retries,
+  translations and AI filename generation, alongside existing TYPO3 permissions.
+- Blocked generation when selected mode has no valid, available folders.
+  Excluded files do not trigger generation/translation API calls or consume
+  generation credits. Existing metadata and history are retained.
+- Added English/German labels, settings persistence and workflow regression tests.
+  Folder identifiers are excluded from diagnostic reports.
+- Evaluated the installation-wide folder policy independently of the current
+  editor's parent-folder access. Editors mounted below a selected recursive
+  folder can generate permitted images; native file and metadata permissions
+  remain enforced.
+- Loaded the folder picker independently of other settings controls and prevented
+  duplicate handlers/dialogs when its module is evaluated through multiple URLs.
+- No database schema migration is required. Rebuild the TYPO3 service container
+  and flush caches after deploying the complete extension.
+
 ## 1.0.12 — 2026-12-10
 
 - Fixed multi-site language resolution for files referenced by TCA-backed records

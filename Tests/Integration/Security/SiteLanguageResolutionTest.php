@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Integration\Security;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\Controller\HistoryController;
 use AutoAltAi\AltTextGenerator\Controller\SingleGenerateAjaxController;
 use AutoAltAi\AltTextGenerator\EventListener\AutoGenerateOnUploadEventListener;
@@ -72,6 +73,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[PreserveGlobalState(false)]
 final class SiteLanguageResolutionTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private Connection $db;
     /** Optional schema-only adapter; record queries still use the real database. */
     private ?Connection $schemaConnection = null;
@@ -206,7 +209,7 @@ final class SiteLanguageResolutionTest extends TestCase
         $file->method('getPublicUrl')->willReturn('https://example.test/unreferenced.jpg');
         $file->method('getName')->willReturn('unreferenced.jpg');
         $file->expects(self::never())->method('getContents');
-        $request = (new FileGenerateRequestFactory())->buildFromFile(
+        $request = (new FileGenerateRequestFactory($this->folderPolicy()))->buildFromFile(
             $file,
             ['usePublicImageUrls' => '1'],
             'example.test',
@@ -869,7 +872,7 @@ final class SiteLanguageResolutionTest extends TestCase
 
         // This harness connects the services directly. Actual controller and
         // upload entry points are verified separately; provider text is mocked.
-        $request = (new FileGenerateRequestFactory())->buildFromFile(
+        $request = (new FileGenerateRequestFactory($this->folderPolicy()))->buildFromFile(
             $fixture->file,
             ['usePublicImageUrls' => '1', 'generateTitle' => '0', 'generateDescription' => '0'],
             'example.test',
@@ -982,7 +985,7 @@ final class SiteLanguageResolutionTest extends TestCase
             ->withParsedBody(['fileUid' => 5]);
         $GLOBALS['TYPO3_REQUEST'] = $request;
         $configuration = $fixture->configuration->get();
-        $factory = new FileGenerateRequestFactory();
+        $factory = new FileGenerateRequestFactory($this->folderPolicy());
         $permissions = new PermissionsService();
         $languageService = $this->createMock(LanguageService::class);
         $languageService->method('sL')->willReturnCallback(static fn(string $key): string => $key);
@@ -991,18 +994,18 @@ final class SiteLanguageResolutionTest extends TestCase
         $previousHistoryUid = 0;
         switch ($entry) {
             case 'single':
-                $controller = new SingleGenerateAjaxController($fixture->resources, $fixture->repository, $fixture->configuration, $fixture->api, $fixture->access, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->history, $fixture->errors, $permissions, $languageFactory, $this->logger);
+                $controller = new SingleGenerateAjaxController($fixture->resources, $fixture->repository, $fixture->configuration, $fixture->api, $fixture->access, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->history, $fixture->errors, $permissions, $languageFactory, $this->logger, $this->folderPolicy());
                 $response = $controller->generateAction($request);
                 self::assertSame(200, $response->getStatusCode());
                 self::assertTrue(json_decode((string)$response->getBody(), true)['success']);
                 break;
             case 'bulk-selection':
             case 'bulk-batch':
-                $scanner = new ImageScannerService($this->pool, $fixture->resources, $factory, $fixture->access);
+                $scanner = new ImageScannerService($this->pool, $fixture->resources, $factory, $fixture->access, $this->folderPolicy());
                 $mailer = $this->createMock(MailerInterface::class);
                 $mailer->expects(self::never())->method('send');
                 $notifier = new BulkCompletionNotifierService($mailer, $fixture->errors, $this->logger);
-                $bulk = new BulkGenerationService($scanner, $fixture->api, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->access, $fixture->resources, $fixture->history, $notifier, $fixture->errors, $this->logger);
+                $bulk = new BulkGenerationService($scanner, $fixture->api, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->access, $fixture->resources, $fixture->history, $notifier, $fixture->errors, $this->logger, $this->folderPolicy());
                 $result = $entry === 'bulk-selection'
                     ? $bulk->processFileUids([5], $configuration, 'example.test', 'en', backendUser: $fixture->user)
                     : $bulk->processBatch($configuration, 'example.test', 'jpg', 'en', backendUser: $fixture->user);
@@ -1010,7 +1013,7 @@ final class SiteLanguageResolutionTest extends TestCase
                 self::assertSame(0, $result->failed);
                 break;
             case 'upload':
-                $listener = new AutoGenerateOnUploadEventListener($fixture->configuration, $fixture->api, $fixture->repository, $fixture->history, $factory, $fixture->rename, $fixture->writer, $resolver, $fixture->translations, $fixture->errors, $this->logger, $permissions, $fixture->access);
+                $listener = new AutoGenerateOnUploadEventListener($fixture->configuration, $fixture->api, $fixture->repository, $fixture->history, $factory, $fixture->rename, $fixture->writer, $resolver, $fixture->translations, $fixture->errors, $this->logger, $permissions, $fixture->access, $this->folderPolicy());
                 $listener(new AfterFileAddedEvent($fixture->file, $fixture->folder));
                 break;
             case 'history':
@@ -1021,13 +1024,13 @@ final class SiteLanguageResolutionTest extends TestCase
                 $uriBuilder = $this->createMock(UriBuilder::class);
                 $uriBuilder->method('buildUriFromRoute')->willReturnCallback(static fn(string $route, array $parameters = []): Uri => new Uri('/typo3/history?' . http_build_query($parameters)));
                 $templateFactory = (new \ReflectionClass(ModuleTemplateFactory::class))->newInstanceWithoutConstructor();
-                $controller = new HistoryController($templateFactory, $this->createMock(PageRenderer::class), $uriBuilder, $fixture->history, $fixture->resources, $fixture->configuration, $fixture->api, $fixture->access, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->errors, $permissions, $languageFactory, $this->logger);
+                $controller = new HistoryController($templateFactory, $this->createMock(PageRenderer::class), $uriBuilder, $fixture->history, $fixture->resources, $fixture->configuration, $fixture->api, $fixture->access, $factory, $fixture->writer, $resolver, $fixture->translations, $fixture->errors, $permissions, $languageFactory, $this->logger, $this->folderPolicy());
                 $response = $controller->retryEntry($request->withParsedBody(['uid' => 1]));
                 self::assertSame(303, $response->getStatusCode());
                 self::assertStringContainsString('retried=1', $response->getHeaderLine('Location'));
                 break;
             case 'filename':
-                $service = new AiFilenameService($fixture->resources, $factory, $fixture->api, $fixture->rename, $fixture->configuration, $resolver, $fixture->access);
+                $service = new AiFilenameService($fixture->resources, $factory, $fixture->api, $fixture->rename, $fixture->configuration, $resolver, $fixture->access, $this->folderPolicy());
                 $result = $service->rename(5, 'example.test', $fixture->user);
                 self::assertTrue($result->success, $result->message);
                 self::assertSame('generated-image.jpg', $fixture->file->getName());
@@ -1079,7 +1082,7 @@ final class SiteLanguageResolutionTest extends TestCase
         $lock->method('acquire')->willReturn(true);
         $locks = $this->createMock(LockFactory::class);
         $locks->method('createLocker')->willReturn($lock);
-        $fixture->rename = new FileRenameService($fixture->resources, new FilenameNormalizationService(), new RenameHistoryRepository($fixture->historyPool), new FileGenerateRequestFactory(), $locks, $this->logger);
+        $fixture->rename = new FileRenameService($fixture->resources, new FilenameNormalizationService(), new RenameHistoryRepository($fixture->historyPool), new FileGenerateRequestFactory($this->folderPolicy()), $locks, $this->logger);
 
         return $fixture;
     }
@@ -1154,7 +1157,7 @@ final class SiteLanguageResolutionTest extends TestCase
         $historyConnection->method('createQueryBuilder')->willReturnCallback(fn() => $this->db->createQueryBuilder());
         $historyPool = $this->createMock(ConnectionPool::class);
         $historyPool->method('getConnectionForTable')->willReturn($historyConnection);
-        $history = new HistoryService($historyPool, $access);
+        $history = new HistoryService($historyPool, $access, $this->folderPolicy());
         $errors = new ErrorLogService($historyPool);
         $extensionConfiguration = $this->createMock(ExtensionConfiguration::class);
         $extensionConfiguration->method('get')->willReturn(['apiKey' => 'fixture-key', 'generateTitle' => '0', 'generateDescription' => '0']);
@@ -1163,7 +1166,7 @@ final class SiteLanguageResolutionTest extends TestCase
         $configuration = new ConfigurationService($extensionConfiguration, $configurationPool);
         $http = $this->createMock(RequestFactory::class);
         $api = new AutoAltApiService($http, $configuration, $errors, $this->logger);
-        $translations = new AltTextTranslationService($api, $writer, $history, $errors, $this->logger);
+        $translations = new AltTextTranslationService($api, $writer, $history, $errors, $this->logger, $this->folderPolicy());
 
         return (object)compact('user', 'file', 'folder', 'writer', 'history', 'http', 'api', 'translations', 'configuration', 'resources', 'repository', 'access', 'errors', 'historyPool');
     }

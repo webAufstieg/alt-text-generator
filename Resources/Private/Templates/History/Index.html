@@ -162,7 +162,8 @@
                                         </f:if>
                                     </td>
                                     <td>
-                                        <f:if condition="{canEditHistoryMetadata} && !{entry.isLocalizedTranslation}">
+                                        <f:if condition="!{entry.folderAllowed}"><small><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:error.folder.excluded"/></small></f:if>
+                                        <f:if condition="{canEditHistoryMetadata} && !{entry.isLocalizedTranslation} && {entry.folderAllowed}">
                                             <form action="{retryUrl}" method="post">
                                                 <input type="hidden" name="uid" value="{entry.uid}">
                                                 <button class="btn btn-sm btn-default autoalt-icon-button" type="submit"><span aria-hidden="true">&#8635;</span> <f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:history.action.retry"/></button>

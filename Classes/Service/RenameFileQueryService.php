@@ -24,6 +24,7 @@ final readonly class RenameFileQueryService
         private FilenameQualityService $filenameQualityService,
         private RenameHistoryRepository $historyRepository,
         private FileAccessService $fileAccessService,
+        private FolderRestrictionService $folderRestrictionService,
         private int $chunkSize = self::DEFAULT_CHUNK_SIZE,
     ) {
         if ($chunkSize < 1) {
@@ -169,6 +170,7 @@ final readonly class RenameFileQueryService
             $queryBuilder->andWhere($queryBuilder->expr()->or(...$conditions));
         }
 
+        $this->folderRestrictionService->restrictQuery($queryBuilder, 'f.storage', 'f.identifier');
         $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'f.uid', $backendUser);
         return $queryBuilder;
     }
@@ -239,6 +241,9 @@ final readonly class RenameFileQueryService
         $query->from(RenameHistoryRepository::TABLE, 'h');
         if ($successfulOnly) {
             $query->where($query->expr()->in('h.status', $query->createNamedParameter(['success', 'undone'], Connection::PARAM_STR_ARRAY)));
+        }
+        if ($successfulOnly) {
+            $this->folderRestrictionService->restrictFileUidQuery($query, 'h.file_uid');
         }
         $this->fileAccessService->restrictQueryToReadableFiles($query, 'h.file_uid', $backendUser);
         if ($successfulOnly) {

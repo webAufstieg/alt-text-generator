@@ -1,6 +1,6 @@
 # AutoAlt.ai for TYPO3
 
-Version **1.0.12** · Extension key `alt_text_generator` · GPL-2.0-or-later
+Version **1.1.0** · Extension key `alt_text_generator` · GPL-2.0-or-later
 
 Generate image alternative text, titles, descriptions, and SEO-friendly filenames
 through AutoAlt.ai from TYPO3's File Abstraction Layer (FAL). Editors can review
@@ -13,12 +13,13 @@ the declared compatibility range is not a certification of every TYPO3/PHP combi
 - English and German backend interfaces, following each backend user's language.
 - Single-image generation from the metadata form and selected Filelist items.
 - Browser-driven bulk generation with independent Generate, Keep, or Clear actions.
-- Automatic generation and optional AI filename renaming on upload.
+- Automatic generation and optional AI filename renaming on authorized backend uploads.
 - Bulk filename review, manual or AI renaming, rename history, and supported undo.
 - Writing style, length, prefix/suffix, keywords, and custom prompt controls.
 - Generation history, inline editing, retries, and error diagnostics.
 - Site-language metadata workflows and optional completion email notifications.
 - TYPO3 FAL access checks and User TSconfig feature permissions.
+- Administrator-controlled generation scope for multiple FAL folders and optional subfolders.
 - Default-off diagnostic sharing and a separate, confirmed one-time support report.
 
 Review generated text in its page context. Keep the bulk-processing browser tab
@@ -27,15 +28,19 @@ API key, available credits, and outbound HTTPS access.
 
 ## Requirements
 
-The existing compatibility declarations are preserved:
+Version 1.1.0 requires TYPO3 13.4 LTS or later within this range:
 
 | Component | Declared requirement |
 | --- | --- |
-| TYPO3 core, backend, filelist, fluid | `>=13.0 <14.4` (Extension Manager: 13.0.0–14.3.99) |
+| TYPO3 core, backend, filelist, fluid | `>=13.4 <14.4` (Extension Manager: 13.4.0–14.3.99) |
 | PHP | `^8.2` (8.2 through 8.x; not PHP 9) |
 | PHP extensions | JSON and mbstring, plus the requirements of the installed TYPO3 version |
 | PSR logging | `psr/log ^3.0` |
 | Installation | Composer-based TYPO3 project or a supported classic TYPO3 installation |
+
+TYPO3 13.0–13.3 installations must stay on the previous extension release;
+1.1.0 cannot be installed on those versions. This is an upgrade constraint,
+not a claim that the previous release was verified on every older version.
 
 Use the PHP/database combination required by your selected TYPO3 version.
 The declared range is not a record of tested combinations. No application,
@@ -47,7 +52,7 @@ The privacy behavior suite uses mocked TYPO3 adapters, persistence, and HTTP.
 Install the public package from your TYPO3 project root:
 
 ```bash
-composer require autoaltai/alt-text-generator:^1.0.12
+composer require autoaltai/alt-text-generator:^1.1
 vendor/bin/typo3 extension:setup
 ```
 
@@ -61,31 +66,22 @@ into `typo3conf/ext/alt_text_generator/`, activate it in Extension Manager, and
 apply the schema. Do not copy the backup ZIP or development tools into that folder.
 The source archive uses the extension files at its root, not a nested project directory.
 
-## Updating to 1.0.12
+## Updating to 1.1.0
 
-Referenced images in multi-site installations now use the resolved site's source
-language and configured translation language IDs even when the system `pid` field
-is absent from TCA `columns`. Schema validation is cached per request, mapped
-connection and table; file permissions and language selection remain freshly
-checked. Single-site behaviour, shared-site conflict handling and unresolved-file
-fallbacks are unchanged. Collection records with `pid = 0` still do not infer a
-site through their parent record.
+Version 1.1.0 requires TYPO3 13.4 LTS or later within `>=13.4 <14.4`.
+TYPO3 13.0–13.3 installations must stay on the previous extension release.
+Existing installations retain **All folders** by default. Administrators can
+configure **Selected folders only**, with optional subfolders, under
+**Settings > Automation > Folder Restrictions**. Empty selected mode blocks
+generation. Native TYPO3 file and metadata permissions still apply.
 
-There is no database schema migration for this update. Rebuild the TYPO3 service
-container and flush caches after replacing the source so new constructor
-dependencies are loaded:
+No database schema migration is required. Rebuild the TYPO3 service container
+and flush caches after replacing the complete extension:
 
 ```bash
 vendor/bin/typo3 cache:flush
 vendor/bin/typo3 cache:warmup
 ```
-
-Automatic generation and renaming on upload require an authenticated backend
-request and the editor's file and feature permissions. Frontend uploads and CLI
-imports do not trigger upload automation. Editors only see readable files in
-history and statistics. Metadata generation/writes require the live workspace,
-allowed fields and access to the target language. Explicit CLI service consumers
-must authenticate TYPO3's CLI user; they do not enable upload automation.
 
 ## Configuration
 
@@ -104,13 +100,60 @@ Review these defaults before uploading images:
 | Requested alternative-text length | 100–150 characters |
 | Short alternative-text threshold | 40 characters |
 | Allowed image extensions | `jpg,jpeg,png,webp,gif,avif,svg` |
+| Generation folder scope | All folders |
 | Completion email notification | Disabled |
 | Share diagnostic data with AutoAlt.ai | Disabled |
+
+Upload automation runs only for authenticated backend users with generation and
+file metadata permissions. Frontend form uploads and CLI/imports without a
+backend request do not trigger automatic generation or renaming. Automatic
+renaming also requires file read and rename permissions; metadata generation can
+still run when it is authorized separately and rename permission is absent.
 
 Writing style, prefix/suffix, SEO keywords, negative keywords, and a custom prompt
 are optional. Language selection follows TYPO3 site languages. The API endpoint,
 30-second request timeout, enabled API-error logging, and use of image content
 rather than public image URLs are fixed by the code, not configurable options.
+
+Generation also respects excluded metadata fields and allowed editing languages.
+When title generation is enabled, an editor must be allowed to edit the title
+field too. Metadata automation is available in the live workspace only; it does
+not update workspace versions. Rebuild TYPO3 caches after updating to refresh the
+service container.
+
+### Folder restrictions
+
+Administrators can open **Settings > Automation > Folder Restrictions**, choose
+**Selected folders only**, and use **Select folders** to add up to 100 folders
+from TYPO3's folder browser. Enable **Include subfolders recursively** to include
+descendants, or disable it to process only files directly in the selected folders.
+Save settings and reload to verify the selection. **All folders** remains the
+default for new and existing installations.
+
+The policy applies across the installation, including administrators. It limits
+dashboard image statistics, eligible bulk/Filelist selections, single-image
+generation, upload automation, history retries, translations and AI filenames.
+Excluded images cause no generation or translation API requests and consume no
+generation credits. Account and credit-balance requests are separate operations.
+
+With **Selected folders only** and no valid, available folders, generation is
+blocked. Existing history remains accessible subject to TYPO3 permissions, but
+excluded files cannot be regenerated. Folder restrictions do not remove existing
+metadata or block manual metadata edits, manual renames or supported rename undo.
+They never grant access beyond an editor's file mounts and metadata permissions.
+Only administrators can change this installation-wide policy; delegated settings
+editors cannot view or change its selected folder identifiers.
+
+Selections use FAL storage/folder identifiers, such as `1:/campaign/`, rather
+than physical server paths. Settings use the existing configuration storage;
+no database schema migration or API change is needed. Rebuild the TYPO3 service
+container and flush caches when deploying the feature. See
+[folder restriction configuration](Documentation/Configuration/Index.rst).
+
+Folder selections are resolved in pages, with a shared budget of 5,000 examined
+files and a bounded number of visited folders. Non-images count toward that
+budget. Reaching a budget reports a truncated selection; select smaller folders
+to process the remainder.
 
 Backend users need module access, appropriate FAL mounts, and metadata permissions.
 Optional User TSconfig controls:
@@ -235,8 +278,7 @@ The existing [Privacy Policy](https://www.autoalt.ai/privacy-policy/) and
 [Terms of Service](https://www.autoalt.ai/terms/) apply. These URLs come from the
 existing TYPO3 documentation and supplied reference plugins, respectively.
 **90-day backend retention is pending, not verified or enforced by this extension.**
-The extension does not enforce server-side retention. Contact AutoAlt.ai support
-for verified retention information; this release makes no 90-day retention guarantee.
+Contact AutoAlt.ai support for retention information; do not assume a retention policy from this extension.
 
 Optional bulk-completion notifications use the TYPO3 site's configured mail
 transport and send the configured recipient aggregate completion counts. No
@@ -271,13 +313,13 @@ ext_emconf.php            Extension Manager metadata and release version
 ext_localconf.php         Logging and FormEngine registrations
 ext_tables.sql            Extension database tables
 CHANGELOG.md              Release history and provenance notes
-RELEASE.md                Validation, packaging and future release workflow
 LICENSE.txt               Existing GPL license
 ```
 
-`Tests/Unit/` preserves the existing PHPUnit suite; `Tests/Privacy/` adds isolated
-privacy behavior checks; `Tests/Integration/Security/` covers database visibility,
-request-scoped permission caching and authenticated CLI behavior. Tests are available in Git and excluded from release archives. No `ext_tables.php` is needed. See
+`Tests/Unit/` contains unit regressions, `Tests/Integration/Security/` covers
+service and SQLite workflows, and `Tests/Privacy/` contains isolated privacy
+checks. `Tests/JavaScript/` contains the folder-picker browser regression.
+Tests remain available in Git and are excluded from release archives. No `ext_tables.php` is needed. See
 [TYPO3's extension structure reference](https://docs.typo3.org/m/typo3/reference-coreapi/13.4/en-us/ExtensionArchitecture/FileStructure/Index.html).
 
 ## Testing and validation
@@ -289,24 +331,20 @@ composer test
 ```
 
 `composer test` validates Composer metadata, PHP syntax and YAML configuration,
-runs the PHPUnit unit and SQLite security integration suites, and runs the isolated privacy behavior
-suite. You can run the suites individually with `composer test:unit` and
-`composer test:privacy`.
-
-The PHPUnit suite uses the installed TYPO3 classes and mocks; the privacy suite
-uses isolated adapters and mock HTTP, and runs in its own PHP process. Automated
-checks do not send real reports to AutoAlt.ai. They do not replace a running
-TYPO3/FAL/database/browser integration test. No functional test suite or static
-analysis/coding-standard runner is configured. Follow [RELEASE.md](RELEASE.md)
-for deployment and release smoke checks.
+runs the preserved public PHPUnit suite, and runs the isolated privacy suite.
+Use `composer test:unit` and `composer test:privacy` for individual suites.
+The privacy suite exercises production consent, payload, API, settings and support
+workflows with fake adapters and HTTP. Automated checks send no real diagnostics
+and do not certify real TYPO3 middleware, sessions, Fluid, FAL/database integration
+or API availability. No static-analysis or coding-standard runner is configured.
+Test generation and permissions in a TYPO3 development site before deployment.
 
 ## Versioning, support and contribution
 
 Maintain this repository for all future versions. Update `ext_emconf.php`,
 `Documentation/guides.xml`, the current README version, and [CHANGELOG.md](CHANGELOG.md)
-before committing and tagging the next release, such as `v1.0.9` or `v1.1.0`. Composer infers
+before committing and tagging the next approved release. Composer infers
 package versions from Git tags; do not add a hardcoded `version` field.
-Follow [RELEASE.md](RELEASE.md) for the full workflow and archive command.
 
 Repository collaborators can submit changes and issues at
 [webAufstieg/alt-text-generator](https://github.com/webAufstieg/alt-text-generator).

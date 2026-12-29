@@ -182,6 +182,7 @@ final readonly class BulkGenerationAjaxController
             'success' => true,
             'fileUids' => $resolved['fileUids'],
             'total' => count($resolved['fileUids']),
+            'folderRestrictionsActive' => ($this->getExtensionConfiguration()['generationFolderScope'] ?? 'all') !== 'all',
             'truncated' => $resolved['truncated'],
             'batchSize' => BulkGenerationService::BATCH_SIZE,
         ]);

@@ -22,6 +22,7 @@ final readonly class AltTextTranslationService
         private HistoryService $historyService,
         private ErrorLogService $errorLogService,
         private LoggerInterface $logger,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     public function translate(
@@ -40,6 +41,9 @@ final readonly class AltTextTranslationService
             return;
         }
 
+        if (!$this->folderRestrictionService->isAllowed($file)) {
+            return;
+        }
         foreach ($selection->targets as $target) {
             $existing = $this->metadataWriterService->findLocalizedMetadata($file->getUid(), $defaultMetadataUid, $target->languageId);
             $existingAltText = trim((string)($existing['alternative'] ?? ''));

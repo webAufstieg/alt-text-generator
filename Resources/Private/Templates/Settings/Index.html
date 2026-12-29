@@ -205,7 +205,7 @@
     </aside>
     </div>
 
-    <form class="autoalt-settings-form" action="{actionUrl}" method="post" data-autoalt-settings-page>
+    <form class="autoalt-settings-form" action="{actionUrl}" method="post" name="editform" data-autoalt-settings-page>
         <input type="hidden" name="formToken" value="{formToken}">
         <div class="autoalt-settings-layout">
             <div class="autoalt-settings-column autoalt-settings-column--side">
@@ -252,6 +252,39 @@
                         </div>
                         <input class="form-control" type="text" name="settings[allowedImageExtensions]" value="{settings.allowedImageExtensions}" data-role="extension-input"{disabledAttribute -> f:format.raw()}>
                         <small class="autoalt-field__help"><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.field.allowedImageExtensionsHelp"/></small>
+                    </div>
+                    <div class="autoalt-settings-subsection">
+                        <h3><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.title"/></h3>
+                    </div>
+                    <div class="autoalt-form-grid" data-autoalt-folder-restrictions>
+                        <p class="autoalt-field__help"><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.help"/></p>
+                        <f:if condition="{canManageFolders}">
+                            <f:then>
+                                <label class="autoalt-field">
+                                    <span><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.scope"/></span>
+                                    <select class="form-select" name="settings[generationFolderScope]" data-folder-scope>
+                                        <f:for each="{folderScopeOptions}" as="option">
+                                            <option value="{option.value}"{option.selectedAttribute -> f:format.raw()}>{option.label}</option>
+                                        </f:for>
+                                    </select>
+                                </label>
+                                <div data-folder-selection>
+                                    <ul class="autoalt-folder-list" data-folder-list>
+                                        <f:for each="{generationFolders}" as="folder">
+                                            <li><span>{folder}</span><input type="hidden" name="settings[generationFolders][]" value="{folder}"><button type="button" class="btn btn-default btn-sm" data-folder-remove><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.remove"/></button></li>
+                                        </f:for>
+                                    </ul>
+                                    <button type="button" class="btn btn-default" data-folder-browse data-browser-url="{folderBrowserUrl}"><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.select"/></button>
+                                    <label class="autoalt-switch">
+                                        <input type="hidden" name="settings[generationFoldersRecursive]" value="0">
+                                        <input type="checkbox" name="settings[generationFoldersRecursive]" value="1"{checked.generationFoldersRecursive -> f:format.raw()}>
+                                        <span><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.recursive"/></span>
+                                    </label>
+                                    <p class="autoalt-field__help" role="status" data-folder-status><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.empty"/></p>
+                                </div>
+                            </f:then>
+                            <f:else><p><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.folders.adminOnly"/></p></f:else>
+                        </f:if>
                     </div>
                     <div class="autoalt-settings-subsection">
                         <h3><f:translate key="LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:settings.section.notifications"/></h3>

@@ -54,6 +54,7 @@ final readonly class BackendModuleController
         $moduleTemplate = $this->moduleTemplateFactory->create($request);
         $moduleTemplate->setTitle($languageService->sL(self::LLL . 'module.title'));
         $moduleTemplate->assignMultiple([
+            'folderRestrictionsActive' => ($configuration['generationFolderScope'] ?? 'all') !== 'all',
             'configuration' => $this->buildConfigurationSummary($languageService, $configuration),
             'creditSummary' => $creditSummary,
             'overviewCards' => $this->buildOverviewCards($languageService, $configuration, $creditSummary, $imageScanSummary),
@@ -79,6 +80,7 @@ final readonly class BackendModuleController
         $moduleTemplate = $this->moduleTemplateFactory->create($request);
         $moduleTemplate->setTitle($languageService->sL(self::LLL . 'module.title'), $languageService->sL(self::LLL . 'module.bulk.title'));
         $moduleTemplate->assignMultiple([
+            'folderRestrictionsActive' => ($configuration['generationFolderScope'] ?? 'all') !== 'all',
             'imageScanSummary' => $this->buildImageScanSummary($languageService, $configuration),
             'creditSummary' => $this->creditSummaryService->build($languageService, $configuration, $this->resolveWebsiteDomain($request)),
             'canRunBulkGeneration' => $canRunBulkGeneration,

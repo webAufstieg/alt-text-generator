@@ -19,6 +19,7 @@ final readonly class HistoryService
     public function __construct(
         private ConnectionPool $connectionPool,
         private FileAccessService $fileAccessService,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     public function recordSuccess(
@@ -141,6 +142,7 @@ final readonly class HistoryService
         $queryBuilder = $this->getConnection()->createQueryBuilder();
 
         $queryBuilder->from(self::TABLE);
+        $this->folderRestrictionService->restrictFileUidQuery($queryBuilder, 'file_uid');
         $this->fileAccessService->restrictQueryToReadableFiles($queryBuilder, 'file_uid');
         return (int)$queryBuilder
             ->selectLiteral('COUNT(DISTINCT file_uid)')

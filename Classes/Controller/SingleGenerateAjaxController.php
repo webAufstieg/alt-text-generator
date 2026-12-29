@@ -13,6 +13,7 @@ use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
 use AutoAltAi\AltTextGenerator\Service\ErrorLogService;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
+use AutoAltAi\AltTextGenerator\Service\FolderRestrictionService;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\HistoryService;
 use AutoAltAi\AltTextGenerator\Service\MetadataWriterService;
@@ -50,6 +51,7 @@ final readonly class SingleGenerateAjaxController
         private PermissionsService $permissionsService,
         private LanguageServiceFactory $languageServiceFactory,
         private LoggerInterface $logger,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     public function generateAction(ServerRequestInterface $request): ResponseInterface
@@ -92,6 +94,13 @@ final readonly class SingleGenerateAjaxController
             return new JsonResponse([
                 'success' => false,
                 'message' => $languageService->sL(self::LLL . 'ajax.noPermission'),
+            ], 403);
+        }
+
+        if (!$this->folderRestrictionService->isAllowed($file)) {
+            return new JsonResponse([
+                'success' => false,
+                'message' => $languageService->sL(self::LLL . 'error.folder.excluded'),
             ], 403);
         }
 

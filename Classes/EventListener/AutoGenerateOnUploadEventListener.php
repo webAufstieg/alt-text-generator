@@ -9,6 +9,7 @@ use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
 use AutoAltAi\AltTextGenerator\Service\ErrorLogService;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
+use AutoAltAi\AltTextGenerator\Service\FolderRestrictionService;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\FileRenameService;
 use AutoAltAi\AltTextGenerator\Service\HistoryService;
@@ -40,6 +41,7 @@ final readonly class AutoGenerateOnUploadEventListener
         private LoggerInterface $logger,
         private PermissionsService $permissionsService,
         private FileAccessService $fileAccessService,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     #[AsEventListener(identifier: 'alt-text-generator/auto-generate-on-upload')]
@@ -69,6 +71,10 @@ final readonly class AutoGenerateOnUploadEventListener
         if (!$this->permissionsService->canUseSingleGeneration($backendUser)
             || !$this->fileAccessService->canGenerateForFile($backendUser, $file)
         ) {
+            return;
+        }
+
+        if (!$this->folderRestrictionService->isAllowed($file)) {
             return;
         }
 

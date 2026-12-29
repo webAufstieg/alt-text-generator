@@ -16,6 +16,7 @@ final class BackendMessageLocalizer
     private const LLL = 'LLL:EXT:alt_text_generator/Resources/Private/Language/locallang.xlf:';
 
     private const MESSAGES = [
+        'This image is excluded by the AutoAlt folder restrictions.' => 'error.folder.excluded',
         'Use account default' => 'settings.writingStyle.default',
         'Neutral – Clear, balanced, and objective' => 'settings.writingStyle.neutral',
         'Friendly – Warm, approachable, and informal' => 'settings.writingStyle.friendly',

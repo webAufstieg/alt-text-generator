@@ -24,12 +24,34 @@ No images appear in a bulk run
 Check the following:
 
 * The image extension is in the allowed-image-extension setting.
+* If folder restrictions are enabled, the file belongs to a selected folder
+  and, when necessary, **Include subfolders recursively** is enabled.
 * The selected filters do not exclude the image, for example because it was
   already processed or already has alternative text.
 * The current backend user has a File Mount for the storage and permission to
   edit its metadata.
 * The image is a supported file in a writable storage.
 * There is sufficient AutoAlt.ai credit balance.
+
+Image excluded by folder restrictions
+========================================================
+
+The notice **This image is excluded by the AutoAlt folder restrictions.**
+means the installation's generation policy does not allow this file. Ask an
+administrator to review **Settings > Automation > Folder Restrictions**.
+Check the FAL storage, selected folder, recursion option and whether the folder
+still exists and is available. Empty **Selected folders only** intentionally
+blocks all generation; it does not fall back to **All folders**.
+
+An allowed folder does not override TYPO3 file mounts or metadata permissions.
+History can still show an earlier result, but retry uses the file's current
+location and policy. No generation request is made for an excluded file.
+
+If **Select folders** is inactive or opens duplicate dialogs after deployment,
+verify that the active extension directory contains the complete updated
+files, rebuild the service container, flush TYPO3 caches and reload the backend
+with the browser cache refreshed. The picker loads independently from the
+other settings controls and prevents multiple dialogs for one form.
 
 Bulk progress stops
 ===================

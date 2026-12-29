@@ -40,6 +40,7 @@ final readonly class BulkGenerationService
         private BulkCompletionNotifierService $bulkCompletionNotifierService,
         private ErrorLogService $errorLogService,
         private LoggerInterface $logger,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     /**
@@ -325,6 +326,7 @@ final readonly class BulkGenerationService
                     throw new \RuntimeException('You do not have permission to generate alt text for this image.');
                 }
                 $this->metadataWriterService->assertCanWrite($item->fileUid, 0, array_keys(array_filter($fieldActions, static fn(string $action): bool => $action !== 'keep')));
+                $this->folderRestrictionService->assertAllowed($file);
                 $generatedValues = [];
                 $languageSelection = $this->siteLanguageResolver->resolveForFile($item->fileUid);
                 $requestLanguage = $languageSelection?->source->languageCode ?? $language;

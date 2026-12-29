@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Integration\Security;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\FilenameQualityService;
@@ -39,6 +40,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[PreserveGlobalState(false)]
 final class ReadPermissionCacheTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private const FILES = 50;
     /** Small on purpose: 47 readable files need several scan chunks. */
     private const CHUNK_SIZE = 7;
@@ -260,8 +263,8 @@ final class ReadPermissionCacheTest extends TestCase
     private function simulateModulePageLoad(FileAccessService $access, BackendUserAuthentication $user): array
     {
         $query = $this->renameQuery($access);
-        $history = new HistoryService($this->pool, $access);
-        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory(), $access);
+        $history = new HistoryService($this->pool, $access, $this->folderPolicy());
+        $scanner = new ImageScannerService($this->pool, $this->resources, new FileGenerateRequestFactory($this->folderPolicy()), $access, $this->folderPolicy());
         $filter = ['tab' => 'poor', 'search' => '', 'referencedOnly' => false, 'skipProcessed' => false, 'page' => 1, 'limit' => 10];
 
         return [
@@ -283,7 +286,7 @@ final class ReadPermissionCacheTest extends TestCase
 
     private function renameQuery(FileAccessService $access): RenameFileQueryService
     {
-        return new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $access, self::CHUNK_SIZE);
+        return new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $access, $this->folderPolicy(), self::CHUNK_SIZE);
     }
 
     private function backendUser(int $uid): BackendUserAuthentication

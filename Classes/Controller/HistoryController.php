@@ -12,6 +12,7 @@ use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
 use AutoAltAi\AltTextGenerator\Service\ConfigurationService;
 use AutoAltAi\AltTextGenerator\Service\ErrorLogService;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
+use AutoAltAi\AltTextGenerator\Service\FolderRestrictionService;
 use AutoAltAi\AltTextGenerator\Service\FileGenerateRequestFactory;
 use AutoAltAi\AltTextGenerator\Service\HistoryService;
 use AutoAltAi\AltTextGenerator\Service\MetadataWriterService;
@@ -56,6 +57,7 @@ final readonly class HistoryController
         private PermissionsService $permissionsService,
         private LanguageServiceFactory $languageServiceFactory,
         private LoggerInterface $logger,
+        private FolderRestrictionService $folderRestrictionService,
     ) {}
 
     public function handleRequest(ServerRequestInterface $request): ResponseInterface
@@ -149,6 +151,9 @@ final readonly class HistoryController
         $body = $request->getParsedBody();
         $uid = (int)($body['uid'] ?? 0);
         $entry = $uid > 0 ? $this->historyService->findByUid($uid) : null;
+        if ($entry !== null && !$this->isHistoryFileInScope($entry->fileUid)) {
+            return new RedirectResponse((string)$this->uriBuilder->buildUriFromRoute('media_autoalt_alt_text_generator_history', ['folderExcluded' => 1]), 303);
+        }
         $retried = $entry !== null && $entry->fileUid > 0 && !$entry->isLocalizedTranslation() && $this->regenerate($entry);
 
         return new RedirectResponse(
@@ -169,6 +174,9 @@ final readonly class HistoryController
         try {
             $file = $this->resourceFactory->getFileObject($entry->fileUid);
         } catch (FileDoesNotExistException) {
+            return false;
+        }
+        if (!$this->folderRestrictionService->isAllowed($file)) {
             return false;
         }
         if (!$this->fileAccessService->canGenerateForFile($this->getBackendUser(), $file)) {
@@ -339,6 +347,7 @@ final readonly class HistoryController
             // translations. A localized history row is independently editable
             // but must never expose an action that cannot be completed.
             'isLocalizedTranslation' => $entry->isLocalizedTranslation(),
+            'folderAllowed' => $this->isHistoryFileInScope($entry->fileUid),
             ...$this->buildLanguagePresentation($entry->language, $languageService),
             'status' => $entry->status,
             'isSuccessful' => $entry->isSuccessful(),
@@ -518,12 +527,27 @@ final readonly class HistoryController
         return [$path, (string)($queryParams['token'] ?? '')];
     }
 
+    private function isHistoryFileInScope(int $fileUid): bool
+    {
+        if (!$this->folderRestrictionService->isRestricted()) {
+            return true;
+        }
+        try {
+            return $this->folderRestrictionService->isAllowed($this->resourceFactory->getFileObject($fileUid));
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /**
      * @return array<string, string>|null
      */
     private function buildRetryMessage(LanguageService $languageService, ServerRequestInterface $request): ?array
     {
         $queryParams = $request->getQueryParams();
+        if ((bool)($queryParams['folderExcluded'] ?? false)) {
+            return ['state' => 'warning', 'message' => $languageService->sL(self::LLL . 'error.folder.excluded')];
+        }
         if ((bool)($queryParams['permissionDenied'] ?? false)) {
             return [
                 'state' => 'warning',

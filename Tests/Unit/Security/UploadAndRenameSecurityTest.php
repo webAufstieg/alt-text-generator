@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Unit\Security;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\EventListener\AutoGenerateOnUploadEventListener;
 use AutoAltAi\AltTextGenerator\Service\AiFilenameService;
 use AutoAltAi\AltTextGenerator\Service\AltTextTranslationService;
@@ -48,6 +49,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 /** Real extension services and TYPO3 requests; HTTP, FAL and database adapters are mocked. */
 final class UploadAndRenameSecurityTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private array $savedGlobals;
 
     protected function setUp(): void
@@ -410,22 +413,22 @@ final class UploadAndRenameSecurityTest extends TestCase
         $metadata->method('update')->willReturnCallback(static fn(int $uid, array $data): array => ['uid' => 10, 'file' => $uid] + $data);
         $access = new FileAccessService($resourceFactory);
         $writer = new MetadataWriterService($pool, $metadata, new \AutoAltAi\AltTextGenerator\Service\MetadataPermissionService($access));
-        $history = new HistoryService($pool, $access);
+        $history = new HistoryService($pool, $access, $this->folderPolicy());
         $siteFinder = $this->createMock(SiteFinder::class);
         $siteFinder->method('getAllSites')->willReturn(['test' => new Site('test', 1, [
             'base' => 'https://example.test/', 'languages' => [['languageId' => 0, 'locale' => 'en-US', 'title' => 'English']],
         ])]);
         $resolver = new SiteLanguageResolver($siteFinder, $pool, $logger);
-        $factory = new FileGenerateRequestFactory();
+        $factory = new FileGenerateRequestFactory($this->folderPolicy());
         $lock = $this->createMock(LockingStrategyInterface::class);
         $lock->method('acquire')->willReturn(true);
         $lockFactory = $this->createMock(LockFactory::class);
         $lockFactory->method('createLocker')->willReturn($lock);
         $rename = new FileRenameService($resourceFactory, new FilenameNormalizationService(), new RenameHistoryRepository($pool), $factory, $lockFactory, $logger);
-        $translations = new AltTextTranslationService($api, $writer, $history, $errorLog, $logger);
+        $translations = new AltTextTranslationService($api, $writer, $history, $errorLog, $logger, $this->folderPolicy());
         $listener = new AutoGenerateOnUploadEventListener($configuration, $api, $metadata, $history, $factory, $rename, $writer, $resolver, $translations, $errorLog, $logger,
-            new PermissionsService(), $access);
-        $aiRename = new AiFilenameService($resourceFactory, $factory, $api, $rename, $configuration, $resolver, $access);
+            new PermissionsService(), $access, $this->folderPolicy());
+        $aiRename = new AiFilenameService($resourceFactory, $factory, $api, $rename, $configuration, $resolver, $access, $this->folderPolicy());
 
         return (object)compact('user', 'http', 'file', 'folder', 'storage', 'metadata', 'connection', 'listener', 'aiRename', 'rename', 'permissions');
     }

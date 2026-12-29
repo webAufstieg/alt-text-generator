@@ -8,6 +8,31 @@ Changelog
 See the root CHANGELOG.md for the maintained Markdown history. Earlier release
 notes are preserved below.
 
+1.1.0 — 29 December 2026
+-----------------------
+
+- Raised the minimum TYPO3 version to 13.4 LTS; supported range is
+  ``>=13.4 <14.4`` (Extension Manager: 13.4.0 through 14.3.99).
+  TYPO3 13.0–13.3 installations must stay on the previous extension release.
+
+- Added administrator-controlled Folder Restrictions with multiple FAL folder
+  selections and optional subfolders. All folders remains the default.
+- Applied scope to image statistics, bulk/Filelist selections, single-image
+  generation, backend upload automation, history retries, translations and AI
+  filenames. Existing TYPO3 permissions remain required.
+- Empty or unavailable selections in selected mode block generation. Excluded
+  files cause no generation/translation requests or generation credit usage.
+  Existing metadata and history remain available under TYPO3 permissions.
+- Added English/German labels, persistence and workflow regression coverage.
+  Folder identifiers are excluded from diagnostics.
+- Evaluated folder scope independently of editor parent-folder access, so an
+  editor mounted below a selected recursive folder can process permitted files.
+  Native file and metadata permissions remain enforced.
+- Loaded the folder picker independently and prevented duplicate dialogs across
+  multiple module evaluations.
+- No database schema migration is required. Rebuild the TYPO3 service container
+  and flush caches after deploying the complete extension.
+
 1.0.12 — 10 December 2026
 -------------------------
 

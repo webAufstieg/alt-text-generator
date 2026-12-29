@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AutoAltAi\AltTextGenerator\Tests\Integration\Security;
 
+use AutoAltAi\AltTextGenerator\Tests\Support\FolderPolicyFixture;
 use AutoAltAi\AltTextGenerator\Command\UninstallCleanupCommand;
 use AutoAltAi\AltTextGenerator\Exception\LiveWorkspaceRequiredException;
 use AutoAltAi\AltTextGenerator\Service\FileAccessService;
@@ -45,6 +46,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 #[PreserveGlobalState(false)]
 final class CliContextTest extends TestCase
 {
+    use FolderPolicyFixture;
+
     private Connection $db;
     private ConnectionPool $pool;
     private ResourceFactory $resources;
@@ -127,7 +130,7 @@ final class CliContextTest extends TestCase
         $GLOBALS['BE_USER'] = $this->cliUser(authenticated: true);
         self::assertTrue($GLOBALS['BE_USER']->isAdmin());
 
-        $history = new HistoryService($this->pool, $this->access);
+        $history = new HistoryService($this->pool, $this->access, $this->folderPolicy());
         $entry = $history->findByUid(2);
         self::assertNotNull($entry, 'findByUid() must work for the _cli_ admin, including files editors cannot read.');
         self::assertSame(2, $entry->fileUid);
@@ -136,7 +139,7 @@ final class CliContextTest extends TestCase
         self::assertSame(4, $history->findEntries(perPage: 100)->total);
         self::assertSame(['en'], $history->getDistinctLanguages());
 
-        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access);
+        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access, $this->folderPolicy());
         $statistics = $query->getStatistics('jpg', $GLOBALS['BE_USER']);
         self::assertSame(3, $statistics['total']);
         self::assertSame(3, $statistics['history']);
@@ -170,7 +173,7 @@ final class CliContextTest extends TestCase
             } else {
                 $GLOBALS['BE_USER'] = $user;
             }
-            $history = new HistoryService($this->pool, $this->access);
+            $history = new HistoryService($this->pool, $this->access, $this->folderPolicy());
             self::assertNull($history->findByUid(1), $case);
             self::assertSame(0, $history->findEntries()->total, $case);
             self::assertSame([], $history->getDistinctLanguages(), $case);
@@ -190,7 +193,7 @@ final class CliContextTest extends TestCase
             }
         }
 
-        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access);
+        $query = new RenameFileQueryService($this->pool, $this->resources, new FilenameQualityService(), new RenameHistoryRepository($this->pool), $this->access, $this->folderPolicy());
         self::assertSame(0, $query->getStatistics('jpg', $this->cliUser(authenticated: false))['total']);
         self::assertSame(0, $query->getStatistics('jpg')['total']);
         self::assertSame([], $this->storageChecks);

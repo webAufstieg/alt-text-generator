@@ -164,6 +164,8 @@ namespace TYPO3\CMS\Core\Page {
     class PageRenderer
     {
         public array $cssFiles = [];
+        public array $modules = [];
+        public function loadJavaScriptModule(string $module): void { $this->modules[] = $module; }
         public function addCssFile(string $file): void { $this->cssFiles[] = $file; }
         public function addInlineLanguageLabelFile(string $file): void {}
     }
@@ -190,4 +192,31 @@ namespace AutoAltAi\AltTextGenerator\Service {
     }
     class HistoryService { public function countSuccessfullyProcessedFileUids(): int { return 7; } }
     class CreditSummaryService { public function build(object $language, array $settings, string $domain): array { return []; } }
+}
+
+namespace TYPO3\CMS\Core\Resource {
+    class ResourceStorage
+    {
+        public function __construct(public int $uid = 1, public bool $online = true, public bool $readable = true) {}
+        public function getUid(): int { return $this->uid; }
+        public function isOnline(): bool { return $this->online; }
+        public function hasFolder(string $identifier): bool { return true; }
+        public function checkFolderActionPermission(string $action, Folder $folder): bool { return $this->readable; }
+    }
+    class Folder
+    {
+        public function __construct(private ResourceStorage $storage, private string $identifier) {}
+        public function getStorage(): ResourceStorage { return $this->storage; }
+        public function getIdentifier(): string { return $this->identifier; }
+        public function getCombinedIdentifier(): string { return $this->storage->getUid() . ':' . $this->identifier; }
+    }
+    class StorageRepository {}
+    class ResourceFactory
+    {
+        public array $folders = [];
+        public function getFolderObjectFromCombinedIdentifier(string $identifier): Folder
+        {
+            return $this->folders[$identifier] ?? throw new \RuntimeException('Folder unavailable');
+        }
+    }
 }
